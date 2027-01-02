@@ -1,13 +1,10 @@
 /**
  * Where the session plan stands with its reviewer, read from the plan
- * itself (``SessionPlan.review``). Submitting a plan holds the agent's turn
- * on it until the user decides; a message that is not a decision, or Stop,
- * withdraws it (a draft again, until the agent submits it once more).
+ * itself (``SessionPlan.review``). The agent can reply after submitting.
+ * Neither a plain message nor Stop withdraws the review.
  *
  * - **Approvable**: the agent submitted the plan's current revision and it
- *   waits for the user. Approve and comments are offered only then; a draft
- *   or a withdrawn plan offers neither, so Approve never stays on screen
- *   after the conversation moved on.
+ *   waits for the user. Approve stays disabled while a turn runs.
  * - **Waiting** (``submitted``): the agent submitted it and it waits for the
  *   user. Only this adds "Needs you" (the strip above the composer, the
  *   chips, and the session's ``needs_input`` everywhere it is listed).

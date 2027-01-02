@@ -155,6 +155,13 @@ describe('desktop notification worker', () => {
     expect(mockNotify).toHaveBeenCalledTimes(1)
   })
 
+  it('passes the review action to the shell without a question id', async () => {
+    await sendDesktopNotification({ ...payload, kind: 'input_needed', title: 'Plan ready', planReview: true })
+    expect(mockNotify).toHaveBeenCalledWith('show_desktop_notification', {
+      payload: expect.objectContaining({ planReview: true }),
+    })
+  })
+
   it('how the turn ended reaches the desktop shell', async () => {
     await sendDesktopNotification({ ...payload, title: 'Goal blocked: openagentd', outcome: 'goal_blocked' })
 

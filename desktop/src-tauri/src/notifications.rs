@@ -300,13 +300,14 @@ fn notification_actions(choices: &[String], open: &str, open_first: bool) -> Vec
     actions
 }
 
-/// What the way into the app says: "Review plan" for a submitted plan,
-/// "Open to answer" for another question, else "Open".
-fn open_label(asks: bool, question: Option<&crate::answers::OpenQuestion>) -> &'static str {
-    match question.and_then(|q| q.kind.as_deref()) {
-        Some("plan_approval") => "Review plan",
-        _ if asks => "Open to answer",
-        _ => "Open",
+/// Older servers announce a plan review as a question.
+fn open_label(asks: bool, question: Option<&crate::answers::OpenQuestion>, plan_review: bool) -> &'static str {
+    if plan_review || question.and_then(|q| q.kind.as_deref()) == Some("plan_approval") {
+        "Review plan"
+    } else if asks {
+        "Open to answer"
+    } else {
+        "Open"
     }
 }
 
@@ -319,7 +320,9 @@ fn picked_choice<'a>(action: &str, choices: &'a [String]) -> Option<&'a str> {
 /// The question a notification is about, from the server, when it is one.
 /// Runs on the notification's own thread, never the async runtime's.
 fn open_question(app: &AppHandle, server: &ServerId, payload: &DesktopNotificationPayload) -> Option<crate::answers::OpenQuestion> {
-    if payload.kind != "input_needed" {
+    // A plan-review notice keeps its "Review plan" button without a
+    // question: the server no longer creates one for it.
+    if payload.plan_review || payload.kind != "input_needed" {
         return None;
     }
     let session_id = payload.session_id.as_deref()?;
@@ -370,6 +373,9 @@ pub struct DesktopNotificationPayload {
     /// `goal_blocked`, …); absent from older pages and servers.
     #[serde(default)]
     outcome: Option<String>,
+    /// A plan review has no question to fetch.
+    #[serde(default)]
+    plan_review: bool,
 }
 
 /// Shows the notification and returns true, or returns false when another
@@ -417,7 +423,7 @@ pub fn show_desktop_notification(
             take_down(earlier);
         }
         let actions: Vec<(String, String)> = if routes_clicks {
-            notification_actions(&choices, open_label(asks, question.as_ref()), cfg!(target_os = "macos"))
+            notification_actions(&choices, open_label(asks, question.as_ref(), payload.plan_review), cfg!(target_os = "macos"))
         } else {
             Vec::new()
         };
@@ -617,18 +623,28 @@ mod tests {
 
     #[test]
     fn a_notification_keeps_its_single_open_button_unless_it_asks_something() {
-        let plain = notification_actions(&[], open_label(false, None), false);
+        let plain = notification_actions(&[], open_label(false, None, false), false);
         assert_eq!(plain, [("default".to_string(), "Open".to_string())]);
         // A question that can't be answered here still says what opening does.
-        assert_eq!(labels(&notification_actions(&[], open_label(true, None), false)), ["Open to answer"]);
+        assert_eq!(labels(&notification_actions(&[], open_label(true, None, false), false)), ["Open to answer"]);
     }
 
     #[test]
     fn a_submitted_plan_offers_review_plan() {
         let plan = crate::answers::parse_question(&serde_json::json!({"question": {"id": "q1", "kind": "plan_approval", "questions": []}})).unwrap();
-        assert_eq!(open_label(true, Some(&plan)), "Review plan");
+        assert_eq!(open_label(true, Some(&plan), false), "Review plan");
         let card = crate::answers::parse_question(&serde_json::json!({"question": {"id": "q2", "kind": "confirm_change", "questions": []}})).unwrap();
-        assert_eq!(open_label(true, Some(&card)), "Open to answer");
+        assert_eq!(open_label(true, Some(&card), false), "Open to answer");
+    }
+
+    #[test]
+    fn a_plan_review_notice_offers_review_plan_without_a_question() {
+        let mut payload = serde_json::json!({"kind": "input_needed", "sessionId": "s1", "title": "Plan ready", "body": "Ship it"});
+        let legacy: DesktopNotificationPayload = serde_json::from_value(payload.clone()).unwrap();
+        assert!(!legacy.plan_review);
+        payload["planReview"] = serde_json::json!(true);
+        let review: DesktopNotificationPayload = serde_json::from_value(payload).unwrap();
+        assert_eq!(open_label(true, None, review.plan_review), "Review plan");
     }
 
     #[test]

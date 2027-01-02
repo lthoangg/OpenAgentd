@@ -21,6 +21,7 @@ const client = new QueryClient()
 const send = (type: string, data: Record<string, unknown>) => handleGlobalEvent(client, type, data, 1, () => 1)
 const resume = (replay: number) => send('stream_resume', { replay, resync: false })
 const question = (id: string, sessionId: string) => ({ notification_id: id, session_id: sessionId, kind: 'input_needed', title: 'Needs you: api', body: 'Which package manager?' })
+const review = { ...question('n-plan', 'planning'), title: 'Plan ready: api', body: 'Ship it', ask: { q: 'n-plan', plan: true } }
 const done = (id: string, sessionId: string) => ({ notification_id: id, session_id: sessionId, kind: 'assistant_done', title: 'Done: api', body: 'Fix the build' })
 /** Lets the end-of-replay flush run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -40,6 +41,29 @@ describe('catching up after a reconnect', () => {
     await send('desktop_notification', { ...done('n-blocked', 'goal'), title: 'Goal blocked: api', outcome: 'goal_blocked' })
 
     expect(sendDesktopNotification.mock.calls[0]?.[0]).toMatchObject({ notificationId: 'n-blocked', outcome: 'goal_blocked' })
+  })
+
+  it('identifies a live plan review to the desktop without a question', async () => {
+    await send('desktop_notification', review)
+    expect(sendDesktopNotification.mock.calls[0]?.[0]).toMatchObject({ notificationId: 'n-plan', planReview: true })
+  })
+
+  it('keeps a missed review through the submit reply and a plain follow-up', async () => {
+    await resume(4)
+    await send('desktop_notification', review)
+    await send('session_turn_completed', { session_id: 'planning', status: 'completed' })
+    await send('session_turn_started', { session_id: 'planning' })
+    await send('session_turn_completed', { session_id: 'planning', status: 'completed' })
+    await settle()
+    expect(sendDesktopNotification.mock.calls[0]?.[0]).toMatchObject({ notificationId: 'n-plan', planReview: true })
+  })
+
+  it('drops a missed review when the plan was decided while away', async () => {
+    await resume(2)
+    await send('desktop_notification', review)
+    await send('session_plan', { session_id: 'planning', review: { state: 'approved', revision: 1 } })
+    await settle()
+    expect(sendDesktopNotification).not.toHaveBeenCalled()
   })
 
   it('marks a turn that finished while away unread, without a banner', async () => {

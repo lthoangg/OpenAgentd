@@ -22,7 +22,7 @@ import { isWaitingResult } from '@/utils/tool-names'
 import type { SessionPlan } from '@/api/types'
 import { runOf } from '@/stores/useAgentStore/run-state'
 
-const SUBMITTED = 'Submitted plan revision 3 for review. Your turn ends here; the user\'s decision arrives as their next message.'
+const SUBMITTED = 'Submitted plan revision 3 for review. It stays ready to review while you reply. Do not implement it until the human approves; their decision arrives as a later message.'
 const PLACEHOLDER = 'Waiting for the human to answer. Do not continue until their reply arrives.'
 const changesResult = (feedback: string) => `The user requested changes to plan revision 3:\n\n${feedback}\n\nAddress every point, update the plan with the \`plan\` tool, then submit it again with \`submit: true\`.`
 
@@ -53,6 +53,8 @@ beforeEach(() => {
     if (url.includes('/approve')) calls.push({ url, body: init?.body ? JSON.parse(String(init.body)) : null })
     if (url.includes('/settings/goals')) return new Response(JSON.stringify({ max_turns: 50, keep_going_default: true }))
     if (url.includes('/goal')) return new Response(JSON.stringify({ goal: null }))
+    if (url.endsWith('/plan/revisions/3')) return new Response(JSON.stringify({ revision: 3, content: PLAN.content }))
+    if (url.endsWith('/plan/revisions')) return new Response(JSON.stringify({ current: plan.revision, revisions: [] }))
     return new Response(JSON.stringify({ plan }))
   }) as typeof fetch
 })
@@ -96,8 +98,7 @@ describe('PlanReviewCard', () => {
     expect(container.querySelector('[data-question-waiting]')).toBeNull()
   })
 
-  // While the review waits, the stored result is the question placeholder
-  // (`create_pending_question_with`); the card read it as a closed review.
+  // Older clients can still have a question placeholder for the review.
   it('waits on the plan in review while its stored result is the placeholder', async () => {
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={PLACEHOLDER} done />)
     await waitFor(() => expect(container.textContent).toBe('Plan, revision 3, sent for your reviewOpen plan'))
@@ -126,8 +127,7 @@ describe('PlanReviewCard', () => {
     expect(screen.queryByText('Closed without a review')).toBeNull()
   })
 
-  // The results the backend writes now (`plan::decision`), each after the
-  // line a call that also wrote the plan reports first.
+  // Older results included the decision after the optional save report.
   const SAVED = 'Plan saved as revision 3 (10 lines) at .agents/plans/ship-it-0000abcd.md.\n'
 
   it('reads an approval after the saved line', async () => {
@@ -178,7 +178,7 @@ describe('PlanReviewCard', () => {
   it('never shows the text written for the model', async () => {
     const { container } = render(<PlanReviewCard toolCallId="call-1" result={SUBMITTED} done />)
     await waitFor(() => expect(container.textContent).toContain('sent for your review'))
-    expect(container.textContent).not.toContain('Your turn ends here')
+    expect(container.textContent).not.toContain('Do not implement it')
   })
 
   it('reads the outcome of a review from before, from the persisted result', () => {

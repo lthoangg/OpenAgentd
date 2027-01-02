@@ -124,7 +124,7 @@ describe('PlanRevisionChanges', () => {
 })
 
 describe('the plan submission row', () => {
-  const SUBMITTED = "Submitted plan revision 3 for review. Your turn ends here; the user's decision arrives as their next message."
+  const SUBMITTED = 'Submitted plan revision 3 for review. It stays ready to review while you reply. Do not implement it until the human approves; their decision arrives as a later message.'
 
   it('counts the changes since the last review and opens them in the Plan tab', async () => {
     const opened = mock(() => {})

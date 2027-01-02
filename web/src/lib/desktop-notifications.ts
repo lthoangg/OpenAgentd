@@ -21,6 +21,8 @@ export interface DesktopNotificationPayload {
   /** Backend event id; the desktop shell shows each id once across windows. */
   notificationId?: string
   sessionId?: string
+  /** Offer Review plan without fetching a question card. */
+  planReview?: boolean
   title: string
   body: string
   /**
@@ -239,6 +241,7 @@ export async function sendDesktopNotification(
           kind: payload.kind,
           ...(payload.notificationId ? { notificationId: payload.notificationId } : {}),
           ...(payload.sessionId ? { sessionId: payload.sessionId } : {}),
+          ...(payload.planReview ? { planReview: true } : {}),
           title: payload.title,
           body: payload.body,
           ...(payload.outcome ? { outcome: payload.outcome } : {}),

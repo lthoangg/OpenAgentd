@@ -8,12 +8,12 @@
  * itself shows as the user's next message (an approval chip, or the
  * comments card).
  *
- * A submission's result is ``plan::decision::submitted_text`` ("Submitted
+ * A submission's result is ``plan::submitted_text`` ("Submitted
  * plan revision N…"); where it stands comes from the plan
  * (``SessionPlan.review``, ``approved_revision``). Transcripts from when a
  * review held the call open keep their decision in the result, which the
- * card still reads (``planReviewFromResult``): ``plan::review_result_text``
- * of those versions, the question closing texts in ``queries/questions.rs``,
+ * card still reads (``planReviewFromResult``): the older review results,
+ * the question closing texts in ``queries/questions.rs``,
  * and the agent loop's ``SUBMIT_DEFERRED`` / ``SUBMIT_MERGED`` and
  * ``tools::plan::UNATTENDED_SUBMIT``.
  *
@@ -33,9 +33,9 @@ import { PlanRevisionDelta } from './PlanRevisionDelta'
 
 // The results below say "human"; rows from older servers say "user".
 const EDITED = /^The (?:human|user) edited the plan during review/
-/** What a call that also wrote the plan reports before its decision (``decision::call_result``). */
+/** A call that also wrote the plan reports the save first. */
 const SAVED_LINE = /^(?:Plan saved as revision|Started a new plan as revision|Plan unchanged)[^\n]*\n/
-/** ``decision::close_text`` when the user's comments sent the revision back. */
+/** Older servers wrote the request for changes into the tool result. */
 const SENT_BACK = /^Not approved: the (?:human|user) sent comments on plan revision (\d+)/
 /** Comments shown on the card; the rest are counted. */
 const SHOWN_COMMENTS = 3
@@ -55,7 +55,7 @@ export type PlanReviewState =
   | { kind: 'failed'; message: string | null }
 
 const CLOSED_PREFIXES: readonly (readonly [string, PlanReviewState])[] = [
-  // ``decision::close_text``: a message instead of a decision, or Stop.
+  // Older servers closed the review on a plain message or Stop.
   ['Not approved: the human wrote a message instead', { kind: 'closed', reason: 'superseded' }],
   ['Not approved: the user wrote a message instead', { kind: 'closed', reason: 'superseded' }],
   ['Not approved: the human stopped the review', { kind: 'closed', reason: 'dismissed' }],

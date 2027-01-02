@@ -16,7 +16,7 @@ const spawn = (globalThis as unknown as {
 }).Bun.spawn
 
 async function runWorker(name: string): Promise<void> {
-  const proc = spawn([BUN_EXECUTABLE, 'test', TEST_FILE, '--test-name-pattern', name], {
+  const proc = spawn([BUN_EXECUTABLE, 'test', '--parallel', TEST_FILE, '--test-name-pattern', name], {
     cwd: process.cwd(),
     stdout: 'pipe',
     stderr: 'pipe',
@@ -45,6 +45,10 @@ describe('desktop notification library integration', () => {
 
   it('tells the desktop shell how the turn ended', async () => {
     await runWorker('how the turn ended reaches the desktop shell')
+  })
+
+  it('keeps the Review plan action without a question', async () => {
+    await runWorker('passes the review action to the shell without a question id')
   })
 
   it('sends mobile notifications through the notification plugin without focused-window skip or in-app sound', async () => {

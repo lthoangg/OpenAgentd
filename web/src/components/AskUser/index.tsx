@@ -125,9 +125,9 @@ export function useShowsConfirmationCard(enabled: boolean, toolCallId: string | 
  * it settles. A call from an earlier turn is never waiting — that turn could
  * not have ended with it open. A closed card that gives the user's unsent
  * answer back (``unsent-answer.ts``) stays out of the fold too, until it is
- * used: folded away, the offer would go unseen. A plan sent for review holds
- * no open question: it waits while its turn is the last (``isTrailingTurn``),
- * since the user's decision is always a newer message.
+ * used: folded away, the offer would go unseen. A submitted plan stays
+ * visible even after a reply. Only an unsettled plan call needs the
+ * trailing-turn check.
  *
  * ``blocks``: the turn asking. Its user-gated calls are the only ones asked
  * about, so it follows only whether those are in the running turn (a steer

@@ -43,7 +43,7 @@ export function isAskHuman(name: string | undefined): boolean {
   return name === 'ask_human' || name === 'ask_user'
 }
 
-/** Mirrors ``plan::decision::submitted_text``: the result of a submission that ended its turn. */
+/** Mirrors the first sentence of ``plan::submitted_text``, after any save report. */
 const SUBMITTED_PLAN_RE = /^Submitted plan revision (\d+) for review\./m
 
 /** The revision a submission's result names, or ``null`` for any other result. */

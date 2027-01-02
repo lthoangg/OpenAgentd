@@ -5,7 +5,7 @@ import { sharedGlobalEventStream } from '@/api/stream-hub'
 import { onApiBaseUrlChange } from '@/api/base-url'
 import { pageHasAttention, reportSessionSeen } from '@/api/client/session-seen'
 import { backgroundSuspendsSockets } from '@/hooks/use-platform'
-import { sendDesktopNotification } from '@/lib/desktop-notifications'
+import { sendDesktopNotification, type DesktopNotificationPayload } from '@/lib/desktop-notifications'
 import { haptic } from '@/lib/haptics'
 import { queryKeys } from '@/queries'
 import { probeHealth } from '@/queries/useHealthQuery'
@@ -39,8 +39,8 @@ const SEEN_STORAGE_KEY = 'oa-notifications-seen'
 /** Replayed events left in the last `stream_resume`'s replay: what was
  * published while the app was away (phone backgrounded, laptop asleep, link dropped). */
 let replayLeft = 0
-/** Questions raised during the replay; shown once it ends if still waiting. */
-let replayQuestions: { id: string; sessionId: string; title: string; body: string }[] = []
+/** Questions and reviews raised during replay; shown once it ends if still waiting. */
+let replayQuestions: DesktopNotificationPayload[] = []
 /**
  * How long a reconnected global stream must stay up before it resyncs, so a
  * proxy that accepts the stream and drops it at once cannot refetch every
@@ -89,9 +89,8 @@ function markSeenOnDevice(id: string): boolean {
 }
 
 /**
- * The replay is over: a question raised while the app was away and still
- * waiting (no turn started or ended on its session afterwards) is the one
- * missed notification worth a banner. Done and Failed only mark the session
+ * Only an outstanding question or review warrants a banner after replay.
+ * Done and Failed only mark the session
  * unread; on an iPhone with the account's push, the push already showed it.
  */
 async function flushReplayQuestions(): Promise<void> {
@@ -100,7 +99,7 @@ async function flushReplayQuestions(): Promise<void> {
   for (const q of questions) {
     if (useAgentStore.getState().sessionId === q.sessionId && document.visibilityState === 'visible') continue
     await sendDesktopNotification(
-      { kind: 'input_needed', notificationId: q.id, sessionId: q.sessionId, title: q.title, body: q.body },
+      q,
       { force: true, replayed: true },
     )
   }
@@ -240,11 +239,12 @@ export async function handleGlobalEvent(
   const replayed = replayLeft > 0
   if (replayed) {
     replayLeft -= 1
-    // A turn on a session that asked means its question was answered (or
-    // dismissed) while the app was away.
+    // A turn resolves a question, not a plan. Only a plan update can
+    // supersede a review notice (a new submission sends its own notice).
     if (type === 'session_turn_started' || type === 'session_turn_completed') {
-      const sessionId = typeof event.session_id === 'string' ? event.session_id : null
-      if (sessionId) replayQuestions = replayQuestions.filter((q) => q.sessionId !== sessionId)
+      replayQuestions = replayQuestions.filter((q) => q.sessionId !== event.session_id || q.planReview)
+    } else if (type === 'session_plan' && (event.review as { state?: unknown } | undefined)?.state !== 'in_review') {
+      replayQuestions = replayQuestions.filter((q) => q.sessionId !== event.session_id || !q.planReview)
     }
   }
   const lastReplayed = replayed && replayLeft === 0
@@ -515,16 +515,16 @@ async function handleEvent(
     // Replayed: never one this device already saw (live, in any window).
     if (!markSeenOnDevice(id) && replayed) return true
     const sessionId = typeof event.session_id === 'string' ? event.session_id : undefined
-    // A question stops the agent until it is answered, so it must reach the user
-    // even in a focused window — unless they are already looking at the session
-    // that asked, where the card itself is the notification. ``force`` skips the
-    // window-focus check only; the operating system's permission still applies.
-    // Badge the row in every window's session list. The question card itself
-    // only reaches clients attached to that session's stream; this is what tells
-    // someone working elsewhere that a session is stopped and waiting on them.
+    const planReview = kind === 'input_needed' && (event.ask as { plan?: unknown } | undefined)?.plan === true
+    const outcome = typeof event.outcome === 'string' ? event.outcome : undefined
+    const notice: DesktopNotificationPayload = {
+      kind, notificationId: id, sessionId, title: event.title, body: event.body,
+      ...(outcome ? { outcome } : {}), ...(planReview ? { planReview } : {}),
+    }
     if (kind === 'input_needed' && sessionId) {
-      markSessionRunning(queryClient, sessionId, true, true, 'needs_input')
-      // Phones: a light tap says an agent stopped for you (no-op elsewhere).
+      // Questions pause a turn. A submission doesn't: session activity
+      // switches to Needs you when the agent finishes replying.
+      if (!planReview) markSessionRunning(queryClient, sessionId, true, true, 'needs_input')
       if (!replayed) haptic('tick')
       // The card for the session on screen arrives on its own feed. If that
       // feed missed it, this is the one signal left: fetch it.
@@ -538,14 +538,13 @@ async function handleEvent(
     if (sessionId && chatOnScreen(sessionId) && pageHasAttention()) reportSessionSeen(sessionId, { now: true })
     if (replayed) {
       // Decided once the replay ends (see flushReplayQuestions).
-      if (kind === 'input_needed' && sessionId) replayQuestions.push({ id, sessionId, title: event.title, body: event.body })
+      if (kind === 'input_needed' && sessionId) replayQuestions.push(notice)
       return true
     }
     // Mobile has no window focus to check, so it skips by this instead.
     const sessionOnScreen = sessionId !== undefined && useAgentStore.getState().sessionId === sessionId
-    const outcome = typeof event.outcome === 'string' ? event.outcome : undefined
     await sendDesktopNotification(
-      { kind, notificationId: id, sessionId, title: event.title, body: event.body, ...(outcome ? { outcome } : {}) },
+      notice,
       { force: kind === 'input_needed' && !sessionOnScreen, sessionOnScreen },
     )
     return true
@@ -574,7 +573,7 @@ export async function reconcileCurrentSession(
   if (connectionGeneration !== currentConnectionGeneration()) return
   if (after.sessionId !== sessionId || after._sessionGeneration !== sessionGeneration) return
   if (!isRunLive(after.sessionRun)) return
-  // A turn suspended on the user (ask_human, plan review) produces nothing to
+  // A turn suspended on a question produces nothing to
   // replay, so a stream that is still attached stays as it is. Re-attaching
   // it tore the stream down on every resync while the question stayed open.
   if (isLinkOpen(after.streamLink) && waitsOnlyOnUser(after)) return

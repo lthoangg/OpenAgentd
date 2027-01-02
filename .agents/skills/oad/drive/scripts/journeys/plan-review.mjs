@@ -1,5 +1,5 @@
-// A plan review: submitting holds the session on the plan (its turn ends for
-// the user, and only the user moves it on); comments on the plan go
+// A plan review: the agent replies after submitting, and a plain message
+// leaves the plan ready to approve. Comments on the plan go
 // to the message box with Reply in chat and are sent as a normal message with a
 // Plan comments card, which sends the plan back; the resubmitted plan's row
 // opens what changed since the first revision; it is approved with Keep
@@ -38,20 +38,19 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await newSessionInDemo()
   })
 
-  await step("the agent submits a plan, its turn ends on the review, and the review opens with no feedback box", async () => {
+  await step("the agent submits a plan and replies in the same turn, with no question open", async () => {
     // The stub's log exists once it has answered anything.
     const streamed = () => { try { return modelRequests().filter((r) => r.stream).length } catch { return 0 } }
     const before = streamed()
     await send(`drive:plan ${planArgs("first")}`)
     await expect(review).toBeVisible()
-    // The turn ended on the review: the composer is back, and a cardless
-    // plan_approval question holds the session until the user decides.
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.", { exact: true })).toBeVisible()
     await expect(page.getByRole("button", { name: "Send message" })).toBeVisible()
-    expect(streamed() - before).toBe(1)
+    expect(streamed() - before).toBe(2)
     const { plan } = await api("GET", `/agent/sessions/${sessionId()}/plan`)
     expect(plan.review).toEqual({ state: "in_review", revision: plan.revision })
     const { question } = await api("GET", `/agent/${sessionId()}/question`)
-    expect([question.kind, question.questions]).toEqual(["plan_approval", []])
+    expect(question).toBeNull()
     await openPlan()
     await expect(planLine).toBeVisible()
     await expect(page.getByLabel("Feedback on the plan")).toHaveCount(0)
@@ -88,9 +87,9 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
   })
 
   await step("reopened while the plan waits, the transcript shows the waiting row and no closed one", async () => {
-    // A pending submission's stored result is the question placeholder.
     await page.reload()
     await expect(review).toBeVisible()
+    await expect(page.getByLabel("Transcript").getByText(/^Plan, revision 1, sent for your review/)).toBeVisible()
     await expect(page.getByText("Closed without a review")).toHaveCount(0)
     await openPlan()
     await expect(planLine).toBeVisible()
@@ -98,12 +97,21 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
     await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))).then(() => {}))
   })
 
+  await step("a plain chat message leaves the same revision ready to approve", async () => {
+    await replyButton("Reply in chat").click()
+    await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
+    const message = `What does the migration change ${run}?`
+    await send(message)
+    await expect(page.getByLabel("Transcript").getByText(`Stub reply (chat): ${message}`, { exact: true })).toBeVisible()
+    const { plan } = await api("GET", `/agent/sessions/${sessionId()}/plan`)
+    expect(plan.review).toEqual({ state: "in_review", revision: 1 })
+    await openPlan()
+    const approve = page.getByRole("complementary", { name: "Canvas" }).getByRole("button", { name: "Approve", exact: true })
+    await expect(approve).toBeVisible()
+    await expect(approve).toBeEnabled()
+  })
+
   await step("the user comments on a passage", async () => {
-    if (!phone) {
-      // With nothing to move, the Plan tab's Reply in chat focuses the message box.
-      await replyButton("Reply in chat").click()
-      await expect(page.getByRole("textbox", { name: "Message input" })).toBeFocused()
-    }
     await planLine.selectText()
     await page.getByRole("button", { name: "Comment on selection" }).click()
     await page.getByLabel("Comment", { exact: true }).fill(`Make it reversible ${run}`)
@@ -186,6 +194,7 @@ export default async function planReview({ page, expect, step, newSessionInDemo,
 
   await step("the resubmitted plan's row counts what changed since the first and opens that diff", async () => {
     await send(`drive:plan ${planArgs("second")}`)
+    await expect(page.getByLabel("Transcript").getByText("Stub (chat): the tool finished.", { exact: true })).toHaveCount(2)
     await expect(review).toBeVisible()
     const delta = page.getByLabel("Transcript").getByRole("button", { name: /^Show changes since revision 1: 1 line added, 1 removed/ })
     await expect(delta).toHaveText("+1 −1 since rev 1")

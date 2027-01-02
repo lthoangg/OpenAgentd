@@ -1,11 +1,9 @@
 # Plan review
 
-The agent submits a plan with the `plan` tool (`submit: true`), which ends
-its turn on a review that holds the session: no report, scheduled run or
-other agent starts a turn until the user decides, and the session reads
-"Needs you". The user approves it (a user message that starts the work),
-comments on it and replies in the chat, which sends it back, or writes
-anything else, which withdraws it (a draft again, with no Approve).
+The agent submits a plan with the `plan` tool (`submit: true`) and replies
+in the same turn. The session reads "Needs you" when idle. A plain message,
+Stop, a report or a scheduled run leaves the plan in review. Approval starts
+the work, comments send the plan back, and an agent edit makes it a draft.
 
 ## Sub-features
 
@@ -97,12 +95,10 @@ anything else, which withdraws it (a draft again, with no Approve).
   wait for it.
 - `modelRequests()` throws until the stub has answered once; count with a
   guard in a fresh sandbox.
-- The transcript row reads the `plan` call's stored result: the question
-  placeholder while the review waits (the plan says which revision), then
-  `plan::decision` texts, after a "Plan saved as revision N" line when the
-  call also wrote the plan. A text the card does not know reads "Closed
-  without a review"; the journey reloads once while the plan waits to catch
-  that.
+- The transcript row reads "Submitted plan revision N for review." after
+  an optional save report. Approval and comments arrive as user messages
+  and leave that result intact. The journey reloads before sending a plain
+  message to check the row still shows the review above the agent's reply.
 
 - The strip above the composer reads "Needs you · plan rev N" and the
   transcript row "Plan, revision N, sent for your review" ("Needs you · plan

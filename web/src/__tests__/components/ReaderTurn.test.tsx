@@ -424,10 +424,15 @@ describe('AssistantTurn — reader mode, plan submission', () => {
   const shell: ContentBlock = { id: 'run', type: 'tool', content: '', toolName: 'shell', toolArgs: '{"command":"ls"}', toolDone: true, toolResult: 'ok' }
   const answer = finished[4]
 
-  it('keeps a submitted plan out of the fold: it ended the turn on the user', () => {
+  it('keeps a submitted plan out of the fold when the turn replies after submitting', () => {
     useAgentStore.setState({ sessionId: 's-1', questionCard: questionCardOf(null), resolvedQuestions: {} })
 
-    renderTurn([read, submit('Plan saved as revision 1 (1 line) at p.md.\nSubmitted plan revision 1 for review. Your turn ends here; the user\'s decision arrives as their next message.')])
+    const reply: ContentBlock = { id: 'reply', type: 'text', content: 'The plan is ready for your review.' }
+    renderTurn([
+      read,
+      submit('Plan saved as revision 1 (1 line) at p.md.\nSubmitted plan revision 1 for review. It stays ready to review while you reply. Do not implement it until the human approves; their decision arrives as a later message.'),
+      reply,
+    ])
 
     expect(rendered('submit')).not.toBeNull()
   })

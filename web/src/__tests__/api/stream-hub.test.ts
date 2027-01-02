@@ -4,45 +4,82 @@ import type { ChannelLike, LockManagerLike } from '@/api/stream-hub'
 import type { GlobalEventCallbacks } from '@/api/global-events'
 import { isTransientNetworkError } from '@/utils/errors'
 
-/** FIFO exclusive locks by name, released when the callback's promise settles. */
+/**
+ * FIFO exclusive locks by name, released when the callback's promise settles.
+ * ``steal`` takes the lock at once: the holder's request rejects, and those
+ * waiting stay behind the thief, as in a browser.
+ */
 function fakeLocks(): LockManagerLike {
-  const tails = new Map<string, Promise<unknown>>()
+  interface Request { start: () => void; lost: () => void }
+  const held = new Map<string, Request>()
+  const queues = new Map<string, Request[]>()
+  const next = (name: string) => {
+    const request = queues.get(name)?.shift()
+    if (request) grant(name, request)
+  }
+  const grant = (name: string, request: Request) => {
+    held.set(name, request)
+    request.start()
+  }
   return {
     request(name, options, callback) {
-      const previous = tails.get(name) ?? Promise.resolve()
-      const run = new Promise<unknown>((resolve, reject) => {
-        let waiting = true
+      const aborted = () => new DOMException('aborted', 'AbortError')
+      return new Promise<unknown>((resolve, reject) => {
+        const over = () => {
+          if (held.get(name) !== request) return
+          held.delete(name)
+          next(name)
+        }
+        const request: Request = {
+          start: () => queueMicrotask(() => { callback().then(resolve, reject).finally(over) }),
+          lost: () => reject(aborted()),
+        }
+        if (options.steal) {
+          held.get(name)?.lost()
+          grant(name, request)
+          return
+        }
+        const queue = queues.get(name) ?? []
+        queues.set(name, queue)
         options.signal?.addEventListener('abort', () => {
-          if (waiting) reject(new DOMException('aborted', 'AbortError'))
+          const at = queue.indexOf(request)
+          if (at === -1) return
+          queue.splice(at, 1)
+          reject(aborted())
         })
-        previous.then(() => {
-          if (!waiting || options.signal?.aborted) return
-          waiting = false
-          callback().then(resolve, reject)
-        })
+        if (held.has(name)) queue.push(request)
+        else grant(name, request)
       })
-      tails.set(name, run.catch(() => undefined))
-      return run
     },
   }
 }
 
-/** Same-name channels see each other's messages, never their own. */
-function fakeChannels() {
+/**
+ * Same-name channels see each other's messages, never their own. A window in
+ * ``suspended`` runs nothing: its messages wait until ``wake``.
+ */
+function fakeChannels(suspended: Map<string, (() => void)[]>) {
   const byName = new Map<string, Set<FakeChannel>>()
   class FakeChannel implements ChannelLike {
     onmessage: ((event: { data: unknown }) => void) | null = null
     closed = false
     readonly name: string
-    constructor(name: string) {
+    readonly owner: string
+    constructor(name: string, owner: string) {
       this.name = name
+      this.owner = owner
       if (!byName.has(name)) byName.set(name, new Set())
       byName.get(name)!.add(this)
     }
     postMessage(message: unknown) {
       for (const peer of byName.get(this.name) ?? []) {
         if (peer === this || peer.closed) continue
-        queueMicrotask(() => { if (!peer.closed) peer.onmessage?.({ data: structuredClone(message) }) })
+        queueMicrotask(() => {
+          const deliver = () => { if (!peer.closed) peer.onmessage?.({ data: structuredClone(message) }) }
+          const waiting = suspended.get(peer.owner)
+          if (waiting) waiting.push(deliver)
+          else deliver()
+        })
       }
     }
     close() {
@@ -50,16 +87,17 @@ function fakeChannels() {
       byName.get(this.name)?.delete(this)
     }
   }
-  return (name: string): ChannelLike => new FakeChannel(name)
+  return (name: string, owner: string): ChannelLike => new FakeChannel(name, owner)
 }
 
 const settle = async () => { for (let i = 0; i < 6; i++) await new Promise<void>((r) => setTimeout(r, 0)) }
 
 interface Feed { clientId: string | null; callbacks: GlobalEventCallbacks; signal: AbortSignal }
 
-function world(options: { putTimeoutMs?: number } = {}) {
+function world(options: { putTimeoutMs?: number; pingMs?: number } = {}) {
   const locks = fakeLocks()
-  const makeChannel = fakeChannels()
+  const suspended = new Map<string, (() => void)[]>()
+  const makeChannel = fakeChannels(suspended)
   const feeds: Feed[] = []
   const puts: { clientId: string; ids: string[]; sessions: string[] }[] = []
   // ``hang``: the request never answers on its own, as one queued behind the
@@ -67,6 +105,7 @@ function world(options: { putTimeoutMs?: number } = {}) {
   // ``defer``: the request answers when the test settles it from ``answers``.
   const state = {
     putResult: 'ok' as 'ok' | 'gone' | 'error',
+    visible: true,
     hang: false,
     defer: false,
     answers: [] as ((result: 'ok' | 'gone' | 'error') => void)[],
@@ -77,7 +116,7 @@ function world(options: { putTimeoutMs?: number } = {}) {
     const windowId = `w${++windows}`
     const hub = new StreamHub({
       locks,
-      makeChannel,
+      makeChannel: (name) => makeChannel(name, windowId),
       openStream: (clientId, callbacks, signal) => { feeds.push({ clientId, callbacks, signal }) },
       putSubscriptions: async (clientId, subs, signal) => {
         puts.push({ clientId, ids: subs.map((s) => s.id).sort(), sessions: subs.map((s) => s.session_id).sort() })
@@ -93,10 +132,18 @@ function world(options: { putTimeoutMs?: number } = {}) {
       windowId,
       newId: () => `gen${++gens}`,
       putTimeoutMs: options.putTimeoutMs,
+      pingMs: options.pingMs,
+      visible: () => state.visible && !suspended.has(windowId),
     })
     return hub
   }
-  return { feeds, puts, state, makeWindow }
+  const suspend = (windowId: string) => { suspended.set(windowId, []) }
+  const wake = (windowId: string) => {
+    const waiting = suspended.get(windowId) ?? []
+    suspended.delete(windowId)
+    for (const deliver of waiting) deliver()
+  }
+  return { feeds, puts, state, makeWindow, suspend, wake }
 }
 
 function global(hub: StreamHub) {
@@ -759,5 +806,72 @@ describe('StreamHub: callbacks from a term that ended', () => {
     await settle()
     expect(retried.errors).toHaveLength(0)
     expect(w.puts.at(-1)).toMatchObject({ clientId: 'gen2', sessions: ['sid-a'] })
+  })
+})
+
+describe('StreamHub: a leader that stops answering', () => {
+  const PING_MS = 10
+  const pass = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+  /** ``w1`` leads, ``w2`` follows with a session, and both heard the feed open. */
+  async function pair() {
+    const w = world({ pingMs: PING_MS })
+    const first = global(w.makeWindow())
+    await settle()
+    const hub = w.makeWindow()
+    const second = global(hub)
+    await settle()
+    w.feeds[0].callbacks.onOpen?.()
+    await settle()
+    const chat = session(hub, 's1')
+    await settle()
+    return { w, first, second, chat, hub }
+  }
+
+  it('is replaced by a window on screen, whose session reconnects', async () => {
+    const { w, second, chat } = await pair()
+    w.suspend('w1')
+    await pass(PING_MS * 8)
+
+    expect(w.feeds).toHaveLength(2)
+    expect(chat.log.errors).toHaveLength(1)
+    expect(isTransientNetworkError(chat.log.errors[0])).toBe(true)
+    w.feeds[1].callbacks.onOpen?.()
+    w.feeds[1].callbacks.onEvent('title_update', {})
+    await settle()
+    expect(second.log.events).toEqual(['title_update'])
+    second.controller.abort()
+  })
+
+  it('steps down when it wakes, and nothing from its old feed reaches the others', async () => {
+    const { w, first, second } = await pair()
+    w.suspend('w1')
+    await pass(PING_MS * 8)
+    w.feeds[1].callbacks.onOpen?.()
+    w.wake('w1')
+    await settle()
+
+    expect(w.feeds[0].signal.aborted).toBe(true)
+    expect(first.log.errors).toBe(1)
+    w.feeds[0].callbacks.onEvent('config_changed', {})
+    await settle()
+    expect(second.log.events).toEqual([])
+    first.controller.abort()
+    second.controller.abort()
+  })
+
+  it('keeps its place while it answers, however quiet the feed is', async () => {
+    const { w, second } = await pair()
+    await pass(PING_MS * 12)
+    expect(w.feeds).toHaveLength(1)
+    expect(second.log.opens).toBe(1)
+  })
+
+  it('is left alone by a window nobody looks at', async () => {
+    const { w } = await pair()
+    w.state.visible = false
+    w.suspend('w1')
+    await pass(PING_MS * 8)
+    expect(w.feeds).toHaveLength(1)
   })
 })

@@ -503,6 +503,9 @@ async fn build_app_window_sized(
     }
     let builder = WebviewWindowBuilder::from_config(app, &config)?
         .initialization_script(&init_script)
+        // A hidden window may hold the event stream every window reads
+        // (web/src/api/stream-hub.ts): slow it down, never suspend it.
+        .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Throttle)
         .on_page_load(|webview, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                 log::info!("startup: page loaded window={} at_ms={}", webview.label(), crate::launch_ms());

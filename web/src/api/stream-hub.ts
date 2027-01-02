@@ -23,16 +23,23 @@ import type { SSECallbacks } from './sse'
  * transient error: the session store reconnects and subscribes again, and
  * the server replays the turn on that attach exactly as it does for a
  * dropped per-session stream.
+ *
+ * A leader can stop running with its feed still open: the OS suspends a
+ * window that stays hidden. It keeps the lock and hands nothing on, so a
+ * window on screen asks for a sign of life every `PING_MS` and steals the
+ * lock when none comes. The old leader loses its term when it wakes.
  */
 
 type SharedMessage =
   | { t: 'hello'; w: string }
   | { t: 'open'; gen: string; to?: string }
   | { t: 'nomux' }
-  | { t: 'ev'; type: string; data: unknown }
+  | { t: 'ev'; gen: string; type: string; data: unknown }
   | { t: 'sub'; w: string; id: string; sid: string; gen: string }
   | { t: 'unsub'; id: string }
   | { t: 'bye'; w: string }
+  | { t: 'ping' }
+  | { t: 'pong' }
 
 /** Leader → one window: a frame of one of its subscriptions. */
 type WindowMessage = { t: 's'; id: string; type: string; data: unknown } | { t: 'e'; id: string }
@@ -44,7 +51,7 @@ export interface ChannelLike {
 }
 
 export interface LockManagerLike {
-  request(name: string, options: { signal?: AbortSignal }, callback: () => Promise<void>): Promise<unknown>
+  request(name: string, options: { signal?: AbortSignal; steal?: boolean }, callback: () => Promise<void>): Promise<unknown>
 }
 
 export interface HubDeps {
@@ -60,6 +67,10 @@ export interface HubDeps {
   newId: () => string
   /** How long a subscription request may take; defaults to `PUT_TIMEOUT_MS`. */
   putTimeoutMs?: number
+  /** How often a follower asks for the leader; defaults to `PING_MS`. */
+  pingMs?: number
+  /** Whether someone can see this window; only then does it replace a silent leader. */
+  visible: () => boolean
 }
 
 interface Sub {
@@ -109,6 +120,11 @@ const NAME_PREFIX = 'openagentd-stream:'
  */
 export const PUT_TIMEOUT_MS = 10_000
 
+/** How often a window on screen asks the leader for a sign of life. */
+const PING_MS = 3_000
+/** Unanswered asks in a row after which the leader has stopped running. */
+const MAX_MISSED_PINGS = 2
+
 /** Reads as a dropped connection, which the session store reconnects from. */
 const restarted = () => new Error('Connection closed: the shared event stream restarted')
 
@@ -123,6 +139,9 @@ export class StreamHub {
   private election: AbortController | null = null
   private release: (() => void) | null = null
   private tearingDown = false
+  private pingTimer: ReturnType<typeof setInterval> | null = null
+  /** Asks sent since the leader was last heard. */
+  private missedPings = 0
   private counter = 0
   /** null until the server has shown whether it carries session streams. */
   muxSupported: boolean | null = null
@@ -217,6 +236,8 @@ export class StreamHub {
     }
     this.election?.abort()
     this.election = null
+    if (this.pingTimer !== null) clearInterval(this.pingTimer)
+    this.pingTimer = null
     this.post({ t: 'bye', w: this.deps.windowId })
     if (this.onPageHide && typeof window !== 'undefined') window.removeEventListener('pagehide', this.onPageHide)
     this.onPageHide = null
@@ -241,6 +262,10 @@ export class StreamHub {
       }
     }
     if (!this.election) this.startElection()
+    if (this.pingTimer === null) {
+      this.missedPings = 0
+      this.pingTimer = setInterval(() => this.checkLeader(), this.deps.pingMs ?? PING_MS)
+    }
   }
 
   private post(message: SharedMessage): void {
@@ -270,20 +295,43 @@ export class StreamHub {
 
   // ── election ─────────────────────────────────────────────────────────────
 
-  private startElection(): void {
+  /** A follower on screen: ask the leader to answer, or replace one that stopped. */
+  private checkLeader(): void {
+    if (this.role.kind === 'leader' || !this.deps.visible()) {
+      this.missedPings = 0
+      return
+    }
+    if (this.missedPings < MAX_MISSED_PINGS) {
+      this.missedPings += 1
+      this.post({ t: 'ping' })
+      return
+    }
+    this.missedPings = 0
+    console.warn('[stream-hub] the window holding the shared feed stopped answering; taking it over')
+    this.election?.abort()
+    this.startElection(true)
+  }
+
+  private startElection(steal = false): void {
     const controller = new AbortController()
     this.election = controller
+    let won: Term | null = null
     void this.deps.locks
-      .request(this.name, { signal: controller.signal }, () => new Promise<void>((resolve) => {
+      // A steal takes no signal; the callback checks it instead.
+      .request(this.name, steal ? { steal } : { signal: controller.signal }, () => new Promise<void>((resolve) => {
+        if (controller.signal.aborted) return resolve()
         this.release = resolve
-        this.lead()
+        won = this.lead()
       }))
-      // Aborted while still waiting for the lock.
-      .catch(() => undefined)
+      .catch(() => {
+        // Aborted while still waiting for the lock, or another window stole
+        // it while this one was suspended: that window's feed is the one now.
+        if (won) this.muxDown(won, new Error('Connection closed: another window took over the event stream'))
+      })
       .finally(() => { if (this.election === controller) this.election = null })
   }
 
-  private lead(): void {
+  private lead(): Term {
     const term: Term = {
       gen: this.deps.newId(),
       mux: new AbortController(),
@@ -296,6 +344,7 @@ export class StreamHub {
     // What was sent to the previous leader is not carried over.
     for (const sub of [...this.subs.values()]) if (sub.gen !== null) this.fail(sub)
     this.openMux(term)
+    return term
   }
 
   /** Ends the current term; anything it left in flight no longer applies. */
@@ -386,7 +435,7 @@ export class StreamHub {
       return
     }
     for (const g of [...this.globals]) g.onEvent(type, data)
-    this.post({ t: 'ev', type, data })
+    this.post({ t: 'ev', gen: term.gen, type, data })
   }
 
   private route(term: Term, id: string, type: string, data: unknown): void {
@@ -486,7 +535,9 @@ export class StreamHub {
     if (!m || typeof m !== 'object') return
     const term = this.currentTerm()
     if (term) {
-      if (m.t === 'hello') {
+      if (m.t === 'ping') {
+        this.post({ t: 'pong' })
+      } else if (m.t === 'hello') {
         if (this.muxSupported === false) this.post({ t: 'nomux' })
         if (term.feed === 'open') this.post({ t: 'open', gen: term.gen, to: m.w })
       } else if (m.t === 'sub') {
@@ -509,6 +560,7 @@ export class StreamHub {
       }
       return
     }
+    if (m.t === 'open' || m.t === 'ev' || m.t === 'pong') this.missedPings = 0
     if (m.t === 'open') {
       if (m.to && m.to !== this.deps.windowId) return
       this.role = { kind: 'follower', knownGen: m.gen }
@@ -522,6 +574,8 @@ export class StreamHub {
       }
       for (const g of [...this.globals]) g.onOpen?.()
     } else if (m.t === 'ev') {
+      // From a leader that was replaced and has not noticed yet.
+      if (this.role.kind === 'follower' && this.role.knownGen !== null && m.gen !== this.role.knownGen) return
       for (const g of [...this.globals]) g.onEvent(m.type, m.data)
     } else if (m.t === 'nomux') {
       this.muxSupported = false
@@ -532,6 +586,7 @@ export class StreamHub {
 
   private onOwn(m: WindowMessage): void {
     if (!m || typeof m !== 'object') return
+    this.missedPings = 0
     if (m.t === 's') {
       this.subs.get(m.id)?.callbacks.onEvent(m.type, m.data)
     } else if (m.t === 'e') {
@@ -582,6 +637,7 @@ function runtimeHub(): StreamHub | null {
       putSubscriptions: putStreamSubscriptions,
       key,
       windowId,
+      visible: () => document.visibilityState === 'visible',
       newId: () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${windowId}-${Date.now().toString(36)}`),
     })
     hubs.set(key, hub)

@@ -17,9 +17,9 @@ export function openModelProviders(provider: string | null): void {
  */
 export function ErrorCard({ error, onRetry, onSwitchModel }: {
   error: PlainError
-  /** Resend the latest prompt with the session's current model. */
+  /** Continue the stopped run on the session's current model. */
   onRetry?: () => void
-  /** Pick another model; it applies from the next message, so Retry after. */
+  /** Pick another model; Retry then continues on it. */
   onSwitchModel?: () => void
 }) {
   const { title, body, details, fix, provider } = error

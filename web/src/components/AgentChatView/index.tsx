@@ -75,7 +75,6 @@ import { ProviderSetupNotice } from './ProviderSetupNotice'
 import { useKeyProblem } from './useKeyProblem'
 import { useFolderMissing } from './useFolderMissing'
 import { takeQuietOpen } from '@/lib/quiet-open'
-import { retryLatestPrompt } from './retryPrompt'
 import { useDragDrop } from './useDragDrop'
 import { useOverlayState } from './useOverlayState'
 import { useSessionBootstrap } from './useSessionBootstrap'
@@ -467,9 +466,7 @@ export function AgentChatView({ sessionId, workspace = null, sessionLoading = fa
   const chooseModel = useCallback(() => { if (!isOverlayOpen(useUIStore.getState(), 'runPicker')) handleToggleRunPicker() }, [handleToggleRunPicker])
   useKeyProblem(keyTrouble, { onFix: openModels, onChooseModel: chooseModel })
 
-  const handleRetry = useCallback(() => {
-    if (effectiveWorkspace) void retryLatestPrompt(effectiveWorkspace)
-  }, [effectiveWorkspace])
+  const handleRetry = useCallback(() => { void useAgentStore.getState().retryRun() }, [])
 
   const fileRefOpener = useFileRefOpener(workspace, dockViewsEnabled, { handleFileRefOpen, handleDiffOpen, handleOpenPreview, handleOpenAttachment })
 

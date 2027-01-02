@@ -312,6 +312,11 @@ interface AgentStoreActions {
   setSessionRunSettings: (patch: RunSettingsPatch) => Promise<boolean>
   compactAgent: () => Promise<void>
   /**
+   * Retry a run an error stopped: it goes on from where it stopped, on the
+   * session's model as it is now. Nothing is undone and no prompt is sent.
+   */
+  retryRun: () => Promise<void>
+  /**
    * ``restoreDraft: false`` skips putting the undone prompt back in the composer.
    * ``keepFiles`` undoes the messages only and leaves the workspace files alone.
    */

@@ -350,8 +350,8 @@ async fn agent_command(State(st): State<AppState>, raw: Bytes) -> ApiResult<Resp
         return Err(ApiError::validation(vec![verr("model_attributes_type", &loc(&["body"]), "Input should be a valid dictionary or object to extract fields from", body)]));
     }
     let mut errs = vec![];
-    const CMDS: [&str; 5] = ["compact", "undo", "redo", "redo-all", "redo_all"];
-    let expected = "'compact', 'undo', 'redo', 'redo-all' or 'redo_all'";
+    const CMDS: [&str; 6] = ["continue", "compact", "undo", "redo", "redo-all", "redo_all"];
+    let expected = "'continue', 'compact', 'undo', 'redo', 'redo-all' or 'redo_all'";
     let command = match body.get("command") {
         None => {
             errs.push(verr("missing", &loc(&["body", "command"]), "Field required", body.clone()));
@@ -408,6 +408,11 @@ async fn agent_command(State(st): State<AppState>, raw: Bytes) -> ApiResult<Resp
         )
     };
     match command.as_str() {
+        "continue" => {
+            let (sid, _) = agent.handle_continue(&session_id, None, None, None).await.map_err(session_err)?;
+            tracing::info!("agent_command_continue session_id={}", sid);
+            Ok(resp("continue", &sid, Value::Null, Value::Null))
+        }
         "compact" => {
             let sid = agent.handle_compact(&session_id, None).await.map_err(session_err)?;
             tracing::info!("agent_command_compact session_id={}", sid);

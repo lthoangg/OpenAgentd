@@ -47,16 +47,10 @@ describe("AgentView — workspace messages", () => {
     expect(screen.getByRole("button", { name: "Copy prompt" })).toBeTruthy()
   })
 
-  it("offers no Retry on a failed turn another agent started", () => {
-    const own: ContentBlock = { id: "own", type: "user", content: "Create the orders queue.", timestamp: new Date() }
-    const failed = (prompt: ContentBlock) => <AgentView blocks={[prompt]} currentBlocks={[]} isWorking={false} isError lastError="Provider unavailable" onRetry={() => {}} />
-    // Control: the user's own failed prompt offers it.
-    const { unmount } = render(failed(own))
-    expect(screen.getByRole("button", { name: /Retry/ })).toBeTruthy()
-    unmount()
-    render(failed(request))
+  it("offers Retry on a failed turn another agent started: it continues the run, and sends no prompt again", () => {
+    render(<AgentView blocks={[request]} currentBlocks={[]} isWorking={false} isError lastError="Provider unavailable" onRetry={() => {}} />)
     expect(screen.getByText("Provider unavailable")).toBeTruthy()
-    expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull()
+    expect(screen.getByRole("button", { name: /Retry/ })).toBeTruthy()
   })
 
   it("draws the prompt's Edit and Copy 28px on a phone, like the answer's footer, keeping a 36px hit area", () => {

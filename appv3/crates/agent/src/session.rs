@@ -795,6 +795,9 @@ impl AgentSession {
         true
     }
 
+    /// The user's Retry on a run an error stopped: go on from where it
+    /// stopped, on the session's model as it is now. The prompt is not sent
+    /// again, and every finished step and file stays.
     pub async fn handle_continue(
         &self,
         session_id: &str,
@@ -803,10 +806,14 @@ impl AgentSession {
         thinking_level: Option<String>,
     ) -> Result<(String, String), SessionError> {
         self.require_own_chat(session_id)?;
+        // Its answer starts the next turn.
+        if db::get_pending_question(&self.pool, session_id).await?.is_some() {
+            return Err(SessionError::precondition("Cannot continue while a question waits for its answer."));
+        }
         if !self.try_begin_turn() {
             return Err(SessionError::precondition("Cannot continue while agent is busy."));
         }
-        if let Err(e) = self.bind_session(session_id, workspace, None).await {
+        if let Err(e) = self.prepare_continue(session_id, workspace).await {
             self.abandon_turn();
             return Err(e.into());
         }

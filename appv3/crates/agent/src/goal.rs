@@ -699,6 +699,29 @@ impl AgentSession {
         }
     }
 
+    /// Make a paused goal active again, without starting a turn.
+    async fn activate_goal(&self, local: &mut GoalLocal, mut goal: SessionGoal) -> Result<SessionGoal> {
+        local.check.try_apply(state::CheckEvent::Reset);
+        resume(&mut goal, &rs::goal_settings());
+        let goal = save(&self.pool, &goal).await?;
+        let session_id = db::codec::api_uuid(&goal.session_id);
+        tracing::info!("goal_resumed session_id={} goal_id={}", session_id, goal.id);
+        publish(&session_id, Some(&goal));
+        Ok(goal)
+    }
+
+    /// The user retried the turn an error stopped: a goal that error paused
+    /// is active again, so the retried turn works on it. One paused for
+    /// another reason stays paused.
+    pub(crate) async fn resume_goal_after_error(&self, session_id: &str) -> Result<()> {
+        let mut local = self.goal_lock().lock().await;
+        let paused = db::live_session_goal(&self.pool, session_id).await?;
+        if let Some(goal) = paused.filter(|g| g.status == GOAL_PAUSED && g.pause_reason.as_deref() == Some(reason::ERROR)) {
+            self.activate_goal(&mut local, goal).await?;
+        }
+        Ok(())
+    }
+
     /// Resume: make the goal active and start its next turn when
     /// the session is idle.
     pub async fn resume_goal(&self, session_id: &str) -> Result<SessionGoal, GoalError> {
@@ -709,17 +732,14 @@ impl AgentSession {
         }
         let goal = {
             let mut local = self.goal_lock().lock().await;
-            let Some(mut goal) = db::live_session_goal(&self.pool, session_id).await? else {
+            let Some(goal) = db::live_session_goal(&self.pool, session_id).await? else {
                 return Err(GoalError::Invalid("There is no goal to resume.".into()));
             };
             if goal.status == GOAL_PAUSED {
-                local.check.try_apply(state::CheckEvent::Reset);
-                resume(&mut goal, &rs::goal_settings());
-                goal = save(&self.pool, &goal).await?;
-                tracing::info!("goal_resumed session_id={} goal_id={}", session_id, goal.id);
-                publish(session_id, Some(&goal));
+                self.activate_goal(&mut local, goal).await?
+            } else {
+                goal
             }
-            goal
         };
         self.kick_goal(session_id, true).await;
         Ok(db::get_session_goal(&self.pool, session_id, &goal.id).await?.unwrap_or(goal))

@@ -1,4 +1,4 @@
-/** A sent prompt as unsent text again: what an undo or a failed Retry puts back in the composer. */
+/** A sent prompt as unsent text again: what an undo puts back in the composer. */
 import type { MessageAttachment } from '@/api/types'
 import { restoredPromptText } from '@/lib/goal'
 

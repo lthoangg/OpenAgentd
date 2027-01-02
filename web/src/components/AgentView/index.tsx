@@ -34,8 +34,6 @@ import { useTranscriptFollowStore } from '@/stores/useTranscriptFollowStore'
 import { usePromptStepKeys } from './usePromptStepKeys'
 import type { ContentBlock } from '@/api/types'
 import type { OpenSessionHandler } from './UserBubble'
-import { sentFrom } from '@/utils/workspace-messages'
-import { isLeadMessage } from '@/utils/lead-messages'
 import { ErrorCard } from './ErrorCard'
 import { plainError } from './plain-error'
 import { endingProviderError, endsOnRunningTool, isBlankContentBlock, isProviderErrorBlock, latestActiveRetryBlockId } from './provider-status'
@@ -159,7 +157,7 @@ interface AgentViewProps {
   onOpenSession?: OpenSessionHandler
   /** Opens ``path:line`` references in replies and tool output. */
   fileRefOpener?: FileRefOpener
-  /** Resend the latest prompt, and pick another model: offered on the error a turn ended with. */
+  /** Continue the stopped run, and pick another model: offered on the error a turn ended with. */
   onRetry?: () => void
   onSwitchModel?: () => void
   /**
@@ -253,17 +251,9 @@ export function AgentView({
     [blocks.length, liveTail, finalizedTurnItems, readerTranscript],
   )
   const promptModelById = useMemo(() => promptModels(turnItems), [turnItems])
-  // Retry rewinds the latest prompt, so it is only honest when nothing but
-  // that prompt's own answer, if any, follows a prompt the user wrote.
   const lastTurnItem = turnItems[turnItems.length - 1]
-  const promptBeforeLastTurn = turnItems[turnItems.length - 2]
-  const latestPrompt = lastTurnItem?.kind === 'user' ? lastTurnItem
-    : lastTurnItem?.kind === 'assistant' && promptBeforeLastTurn?.kind === 'user' ? promptBeforeLastTurn
-    : undefined
   // A report folded into the answer (reader mode) follows the prompt too.
   const answerHoldsReport = lastTurnItem?.kind === 'assistant' && lastTurnItem.blocks.some((b) => b.type === 'user')
-  // The lead's message, or another workspace agent's, is not the user's to resend.
-  const canRetry = Boolean(onRetry) && !isTurnOpen && latestPrompt !== undefined && isTypedPromptBlock(latestPrompt.block) && !isLeadMessage(latestPrompt.block, leadSessionId) && !sentFrom(latestPrompt.block.extra) && !answerHoldsReport
   // A failed turn offers its way forward on the failure itself: the card for
   // a failure the transcript does not show, else the error the turn ended on.
   const trailingBlocks = lastTurnItem?.kind === 'assistant' ? lastTurnItem.blocks : []
@@ -271,7 +261,7 @@ export function AgentView({
     (b) => isProviderErrorBlock(b) && (b.extra?.message === lastError || b.content === lastError),
   )
   const endingErrorId = isTurnOpen || showsLastError ? undefined : endingProviderError(trailingBlocks)?.id
-  const errorRetry = canRetry && !errorsInComposer ? onRetry : undefined
+  const errorRetry = isTurnOpen || errorsInComposer ? undefined : onRetry
   const errorSwitchModel = isTurnOpen || errorsInComposer ? undefined : onSwitchModel ?? openModelPicker
   // The render window counts back from the newest turn. A running session
   // adds turns at the end (a reply, a subagent's report, a steer), and a

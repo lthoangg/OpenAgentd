@@ -222,7 +222,7 @@ describe("AgentView — error card actions", () => {
     expect(screen.queryByRole("button", { name: "Switch model" })).toBeNull()
   })
 
-  it("offers no Retry when a subagent's report came in after the prompt, even folded in reader mode", () => {
+  it("offers Retry when a subagent's report came in after the prompt: the run goes on from it", () => {
     useDisplayPrefsStore.setState({ transcriptStyle: "reader" })
     const blocks: ContentBlock[] = [
       { id: "m1", type: "user", content: "prompt" },
@@ -232,7 +232,7 @@ describe("AgentView — error card actions", () => {
     ]
     render(<AgentView blocks={blocks} currentBlocks={[]} isWorking={false} onRetry={() => {}} onSwitchModel={() => {}} />)
 
-    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy()
     expect(screen.getByRole("button", { name: "Switch model" })).toBeTruthy()
   })
 

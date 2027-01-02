@@ -69,6 +69,9 @@ message:
   to the next one and cools the first
 - a user message holding ``drive:status <4xx|5xx>``: that HTTP status for
   any key, every time (a web search provider source that fails)
+- a user message holding ``drive:spent <protocol>``: once its tool has
+  finished, HTTP 429 for a used-up quota on every request over that protocol
+  (an account that runs out in the middle of a run); the other protocols answer
 - a user message holding ``drive:cut <n>``: its first ``n`` streamed answers
   stop halfway, with no closing event, as when a provider or a proxy drops the
   connection; the one after them is whole
@@ -125,6 +128,7 @@ PNG_1X1 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEh
 LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
 STATUS = re.compile(r"drive:status\s+([45]\d\d)")
+SPENT = re.compile(r"drive:spent\s+(chat|responses|messages)")
 CUT = re.compile(r"drive:cut\s+(\d+)")
 # How many streamed answers each `drive:cut` prompt has had cut.
 _CUTS: dict[str, int] = {}
@@ -360,8 +364,15 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": {"message": f"the stub does not speak {path}"}}, 404)
             return
         protocol, events_for = match
-        last = read_request(protocol, body)[1]
+        after_tool, last, _ = read_request(protocol, body)
         forced = STATUS.search(last)
+        spent = SPENT.search(last)
+        if after_tool and spent and spent.group(1) == protocol:
+            if self.log_path:
+                with self.log_path.open("a", encoding="utf-8") as log:
+                    log.write(json.dumps({"ts": time.time(), "protocol": protocol, "stream": bool(body.get("stream")), "answer": ["spent", protocol], "request": body}) + "\n")
+            self._json({"type": "error", "error": {"type": "insufficient_quota", "code": "insufficient_quota", "message": "Drive stub: this account has no usage left."}}, 429)
+            return
         if forced:
             if self.log_path:
                 with self.log_path.open("a", encoding="utf-8") as log:

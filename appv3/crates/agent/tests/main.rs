@@ -62,6 +62,7 @@ mod removed_tools;
 mod request_snapshot;
 mod restart_resume;
 mod restart_resume_cases;
+mod retry_continues;
 mod run_model_pinning;
 mod runtime_protocol;
 mod scheduled_session_tools;

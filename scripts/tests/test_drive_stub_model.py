@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import threading
+import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -295,6 +296,18 @@ def test_the_cut_directive_stops_that_many_answers_halfway(server: str, protocol
     texts = [streamed_text(protocol, stream_events(post(server + path, user_turn(protocol, prompt)))) for _ in range(3)]
     assert [text == whole for text in texts] == [False, False, True]
     assert all(text and whole.startswith(text) for text in texts)
+
+
+@pytest.mark.parametrize("protocol", PROTOCOLS)
+def test_the_spent_directive_refuses_that_protocol_once_the_tool_finished(server: str, protocol: str) -> None:
+    def body(spent: str) -> dict:
+        return json.loads(json.dumps(after_tool(protocol)).replace("drive:shell true", f"drive:shell true\\ndrive:spent {spent}"))
+
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        post(server + PATHS[protocol], body(protocol))
+    assert refused.value.code == 429 and b"insufficient_quota" in refused.value.read()
+    other = next(name for name in PROTOCOLS if name != protocol)
+    assert streamed_text(protocol, stream_events(post(server + PATHS[protocol], body(other)))) == f"Stub ({protocol}): the tool finished."
 
 
 @pytest.mark.parametrize("protocol", PROTOCOLS)

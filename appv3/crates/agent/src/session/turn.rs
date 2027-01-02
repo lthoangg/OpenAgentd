@@ -26,8 +26,13 @@ use crate::stream_store::store;
 use crate::tool_registry::Held;
 use appv3_core::settings::settings;
 use appv3_db as db;
+use appv3_providers::ChatMessage;
 use appv3_tools::WorkspacePaths;
 use futures::FutureExt;
+
+/// What the agent reads when Retry continues a run whose last saved message
+/// is its own reply.
+const CONTINUE_NOTE: &str = "An error stopped your last reply before the work was done. Continue from where you left off, without repeating what is already finished.";
 
 /// The hidden notes every turn makes sure of, after its `<workspace>` note.
 /// A note that goes with a tool is left out of a session that does not
@@ -76,6 +81,23 @@ impl AgentSession {
         let profile = crate::session_profile::ensure(&self.pool, sid, ws).await?;
         ensure_notes(&self.pool, sid, ws, &Held::of(&profile)).await?;
         Ok(TurnSettings::resolve(&self.agent(), runtime.0.as_deref(), runtime.1.as_deref()))
+    }
+
+    /// Make the saved history one a model call can go on from, and let the
+    /// goal the error paused go on with it.
+    pub(super) async fn prepare_continue(&self, sid: &str, workspace: Option<&str>) -> anyhow::Result<()> {
+        self.bind_session(sid, workspace, None).await?;
+        crate::history::heal_orphaned_tool_calls(&self.pool, sid).await?;
+        db::cleanup_reverted_tail(&self.pool, sid).await?;
+        // A reply cut off by the output limit is saved before its turn
+        // fails, and some providers refuse a request that ends on a reply.
+        if matches!(crate::history::get_messages_for_llm(&self.pool, sid).await?.last(), Some(ChatMessage::Assistant(_))) {
+            let mut note = db::NewMessage::user(CONTINUE_NOTE);
+            note.extra = Some(Map::from_iter([("hidden_from_user".to_string(), json!(true))]));
+            note.kind = Some("note".into());
+            db::save_message(&self.pool, sid, note).await?;
+        }
+        self.resume_goal_after_error(sid).await
     }
 
     pub(super) async fn run_turn(self: Arc<Self>, mut opts: TurnOptions) {

@@ -10,6 +10,7 @@ import { LINK_CLOSED, applyLink, isLinkOpen } from './link-state'
 import { RESYNC_IDLE } from './resync-state'
 import { STREAM_SILENCE_MS, createResyncActions, streamWatchClock } from './stream-watch'
 import { REPLAY_SETTLED, applyReplay } from './replay-state'
+import { actionError } from './helpers'
 import { applySSEDeltaBatch, isBufferedSSEDelta, type BufferedSSEDelta } from './sse-content'
 import { createDeltaFlush } from './delta-flush'
 import { createSSEHandler } from './sse-reducer'
@@ -24,7 +25,8 @@ import {
   reconnectDelay,
   type AttachPhase,
 } from './stream-connection'
-import type { AgentStore } from './types'
+import type { ContentBlock } from '@/api/types'
+import type { AgentError, AgentStore } from './types'
 
 export function clearReconnectTimer(state: Pick<AgentStore, '_reconnectTimer'>) {
   if (state._reconnectTimer !== null) {
@@ -32,6 +34,10 @@ export function clearReconnectTimer(state: Pick<AgentStore, '_reconnectTimer'>) 
     state._reconnectTimer = null
   }
 }
+
+/** The marks of a run that stopped on a provider's error; a retry is past them. */
+const isStopMark = (block: ContentBlock) =>
+  block.type === 'provider_status' && (block.extra?.status === 'error' || block.extra?.status === 'exhausted')
 
 /** Controllers `connectStream` aborted to replace them; their stream lives on as the new one. */
 const replacedControllers = new WeakSet<AbortController>()
@@ -62,6 +68,7 @@ export type StreamSlice = Pick<
   | '_directStreamSession'
   | 'cacheInvalidations'
   | 'compactAgent'
+  | 'retryRun'
   | 'stopAgent'
   | 'connectStream'
   | 'disconnect'
@@ -123,6 +130,52 @@ export const createStreamSlice: StateCreator<
         applyFailure(draft, 'run', { type: 'fail', error: err instanceof Error ? err.message : "Couldn't compact" })
         applyRun(draft, { type: 'end' })
       })
+    }
+  },
+
+  retryRun: async () => {
+    const { sessionId, leadName, _sessionGeneration: generation } = get()
+    if (!sessionId || isRunLive(get().sessionRun)) return
+    const stopped = leadName ? get().agentStreams[leadName] : undefined
+    const current = () => get().sessionId === sessionId && get()._sessionGeneration === generation
+    const putBack = (error?: AgentError) => {
+      if (!current()) return
+      set((draft) => {
+        const lead = leadName ? draft.agentStreams[leadName] : undefined
+        if (lead && stopped) {
+          lead.blocks = stopped.blocks
+          setAgentStatus(lead, 'error', stopped.lastError)
+        }
+        applyRun(draft, { type: 'end' })
+        if (error) applyFailure(draft, 'run', { type: 'fail', error })
+      })
+    }
+
+    set((draft) => {
+      applyRun(draft, { type: 'start' })
+      applyFailure(draft, 'run', { type: 'clear' })
+      applyFailure(draft, 'stream', { type: 'clear' })
+      const lead = leadName ? draft.agentStreams[leadName] : undefined
+      if (!lead) return
+      // Left in, it would also hide the same error if the retry meets it again.
+      lead.blocks = lead.blocks.filter((block) => !isStopMark(block))
+      setAgentStatus(lead, 'working')
+      applyRun(draft, { type: 'restart', atBlocks: lead.currentBlocks.length })
+    })
+    try {
+      // The server runs on the saved model, and a switch made just before may
+      // still be on its way: save it again and wait. A refusal has its own toast.
+      const { runSettingsState, sessionModel, sessionThinkingLevel, sessionCredentialId } = get()
+      if (runSettingsState.kind === 'saving') {
+        const saved = await get().setSessionRunSettings({ model: sessionModel, thinkingLevel: sessionThinkingLevel, credentialId: sessionCredentialId })
+        if (!saved) return putBack()
+      }
+      await postAgentCommand('continue', sessionId)
+      if (!current()) return
+      set((draft) => { applyRevert(draft, { type: 'clear' }) })
+      get().connectStream()
+    } catch (err) {
+      putBack(actionError("Couldn't retry", err))
     }
   },
 

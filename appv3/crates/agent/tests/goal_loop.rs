@@ -7,8 +7,8 @@ use appv3_agent::loader::ProviderFactory;
 use appv3_agent::session::{AgentSession, UserMessage};
 use appv3_agent::{store, Agent};
 use appv3_db::SessionGoal;
-use appv3_providers::mock::MockProvider;
-use appv3_providers::{ChatMessage, LlmProvider};
+use appv3_providers::mock::{MockProvider, MockTurn};
+use appv3_providers::{ChatMessage, LlmProvider, ProviderError};
 use appv3_tools::{Tool, ToolContext, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -671,6 +671,27 @@ async fn resume_grants_more_turns_and_says_so() {
     let users = h.user_rows().await;
     assert!(users[1].0.contains("The human resumed this goal."), "{}", users[1].0);
     assert!(!users[2].0.contains("resumed"));
+}
+
+/// Retry goes on with the goal the error paused; a goal paused for another
+/// reason stays paused.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn retrying_a_failed_turn_resumes_the_goal_it_paused() {
+    let refused = || MockTurn::Error(ProviderError::Http { status: 400, body: r#"{"error":{"message":"no"}}"#.into(), headers: vec![], message: "HTTP 400".into() });
+    let turns = vec![MockProvider::tool_call("a", "work", "{}"), refused(), MockProvider::text("One."), refused(), MockProvider::text("Two.")];
+    let h = harness("retry-goal", turns, Arc::default()).await;
+    h.start_goal("make it work", 2).await;
+    h.finish().await;
+    assert_eq!(h.goal().await.pause_reason.as_deref(), Some(goal::reason::ERROR));
+
+    h.session.handle_continue(&h.sid, None, None, None).await.unwrap();
+    h.finish().await;
+    let g = h.goal().await;
+    assert_eq!((g.status.as_str(), g.pause_reason.as_deref(), g.turns_used), ("paused", Some(goal::reason::TURN_LIMIT), 2), "the goal went on: {g:?}");
+
+    h.session.handle_continue(&h.sid, None, None, None).await.unwrap();
+    h.finish().await;
+    assert_eq!(h.goal().await.pause_reason.as_deref(), Some(goal::reason::TURN_LIMIT), "a retry resumes only what the error paused");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

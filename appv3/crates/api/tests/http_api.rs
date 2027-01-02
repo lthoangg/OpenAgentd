@@ -453,6 +453,13 @@ async fn http_api_end_to_end() {
     // The reply is saved before the turn lets the session go; undo needs it idle.
     wait_idle(&sid).await;
     std::fs::write(ws.join("b.txt"), "later").unwrap();
+    // continue starts a turn on the history as it is: no new prompt
+    let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "continue", "session_id": sid}))).await;
+    assert_eq!((st, v["command"].clone()), (StatusCode::ACCEPTED, json!("continue")), "{v}");
+    wait_idle(&sid).await;
+    let (_, h) = c.json("GET", &format!("/api/agent/{sid}/history"), None).await;
+    let prompts = h["lead"]["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "user" && m["extra"]["hidden_from_user"] != true).count();
+    assert_eq!(prompts, 1, "{}", h["lead"]["messages"]);
     // undo with keep_files moves only the conversation; redo-all leaves files too
     let (st, v) = c.json("POST", "/api/agent/commands", Some(json!({"command": "redo", "session_id": sid, "keep_files": true}))).await;
     assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");

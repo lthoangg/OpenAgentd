@@ -292,7 +292,9 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// plain reply as prose.
 /// Raised by 78 to the measured size for `plan`: reply after submitting,
 /// but wait for explicit approval before implementing.
-const LEAD_ALWAYS_ON_CHARS: usize = 37_819;
+/// Raised by 695 for the full contract of `app_guide`'s Interactive replies and
+/// a `compare` example: without them models sent blocks the app refuses.
+const LEAD_ALWAYS_ON_CHARS: usize = 38_514;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

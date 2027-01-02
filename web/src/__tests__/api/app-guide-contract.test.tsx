@@ -61,12 +61,25 @@ describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_g
     expect(titles).toEqual(["Commands the human must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Interactive replies", "Dashboard", "Shortcuts and themes", "Plugins", "Voice", "About the human"])
   })
 
-  it('renders the interactive example in the guide', async () => {
+  it('renders every interactive example in the guide', async () => {
     expect(rule('Interactive replies')).toContain('oad-ui')
-    const example = guide.match(/```oad-ui\n[^]*?\n```/)?.[0]
-    expect(example).toBeTruthy()
-    render(<MarkdownBlock content={example!} richReply />)
-    expect(await screen.findByRole('heading', { name: 'References' })).toBeTruthy()
+    const examples = guide.match(/^```oad-ui\n[^]*?\n```$/gm) ?? []
+    expect(examples).toHaveLength(2)
+    for (const [index, heading] of ['References', 'Editors'].entries()) {
+      render(<MarkdownBlock content={examples[index]} richReply />)
+      expect(await screen.findByRole('heading', { name: heading })).toBeTruthy()
+      cleanup()
+    }
+  })
+
+  it('names every key the interactive parser takes, and its limits', () => {
+    const start = guide.indexOf('- **Interactive replies.**')
+    const contract = guide.slice(start, guide.indexOf('```oad-ui\n', start))
+    const parser = readFileSync(fileURLToPath(new URL('../../components/RichReply/parse.ts', import.meta.url)), 'utf8')
+    const keys = [...parser.matchAll(/onlyKeys\(\w+, \[([^\]]+)\]/g)].flatMap((match) => match[1].match(/\w+/g) ?? [])
+    expect(new Set(keys).size).toBeGreaterThan(10)
+    for (const key of new Set(keys)) expect(contract).toMatch(new RegExp(`\\b${key}\\b`))
+    for (const limit of ['1-12', '1-6', '0-4', '2-12', '1-60', '80', '320']) expect(contract).toContain(limit)
   })
 
   it("names the microphone's place as the app has it", () => {

@@ -5,8 +5,10 @@
  *
  * - **Signed out:** what it is for, one **Sign in**, and More options (the
  *   roles, a recovery code, an invitation link). Nothing else is on the
- *   path. A phone adds **Scan QR code** beside Sign in: the device already
- *   in the account shows the code, the new phone scans it.
+ *   path. A phone with a scanner puts **Scan QR code** first and primary —
+ *   the device already in the account shows the code, the new phone scans
+ *   it — and keeps **Sign in** beside it for the first device, which has
+ *   no code to scan yet.
  * - **Sign in:** the browser opens on the account page with the sign-in
  *   code filled in (in the phone apps, in the system's sign-in window over
  *   the app where there is one; in the apps by itself; in a browser tab from Open page,
@@ -189,16 +191,21 @@ export function AccountSetup(props: AccountSetupProps) {
             {!readOnly && (
               <>
                 <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-2', props.large && 'flex-col items-stretch')}>
-                  <Button variant="primary" disabled={busy} onClick={signIn}>
+                  {props.onScan && (
+                    <Button variant="primary" disabled={busy} onClick={props.onScan}>Scan QR code</Button>
+                  )}
+                  <Button variant={props.onScan ? 'secondary' : 'primary'} disabled={busy} onClick={signIn}>
                     {notice === 'expired' ? 'Sign in again' : 'Sign in'}
                   </Button>
-                  {props.onScan ? (
-                    <Button disabled={busy} onClick={props.onScan}>Scan QR code</Button>
-                  ) : !props.openWindow && (
+                  {!props.onScan && !props.openWindow && (
                     <span className="text-(--color-text-muted)">{OPENS_BROWSER}</span>
                   )}
                 </div>
-                {props.onScan && <p className={cn('text-(--color-text-muted)', props.large && 'text-center')}>Scan the code your computer shows under Add a device.</p>}
+                {props.onScan && (
+                  // The intro above says where the code lives; this says who
+                  // Sign in is for.
+                  <p className={cn('text-(--color-text-muted)', props.large && 'text-center')}>Setting up your first device? Sign in.</p>
+                )}
                 <div className="border-t border-(--color-border-subtle) pt-2">
                   <Button variant="quiet" className="-ml-3" aria-expanded={more} aria-controls="setup-more" onClick={() => setMore((o) => !o)}>
                     <FoldChevron open={more} />

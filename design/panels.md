@@ -86,13 +86,16 @@ primitives in `components/ui/`:
   two groups typed back); an account with devices approves this one on
   a device that can add devices, with the matching code shown large, and
   "No device to approve with? Use your recovery code" as the one fallback.
-  Done on a computer offers to add a phone in place, in two parts: a QR code
-  for the app's page, then ("I have the app") the invitation code, which
-  stays while the person switches windows. The two codes are never shown
-  together. The desktop app also offers it once, as a notice line after a
-  reply finishes, while the account has no phone; either button ends it for
-  good. Scanning goes one way: the device already in the account shows the
-  code and the new phone scans it (the phone's Sign in sits beside Scan QR
+  Done on a computer offers to add a phone in place: the offer holds no code
+  until "Add your phone" asks for one, which opens the invitation QR at
+  once, the same as the list's "Add a device". It stays while the person
+  switches windows. "Get the app" on the open invitation swaps it for the
+  app's download QR and cancels the invitation; "Show a new code" then asks
+  for a fresh one. The two codes are never shown together. The desktop app
+  also offers it once, as a notice line after a reply finishes, while the
+  account has no phone; either button ends it for good. Scanning goes one
+  way: the device already in the account shows the code and the new phone
+  scans it (the phone's Sign in sits beside Scan QR
   code); a new device never shows a code for another phone. The roles, a
   recovery code and an invitation link wait under More options.
 

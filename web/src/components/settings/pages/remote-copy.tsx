@@ -66,6 +66,8 @@ export function recoveryFileText(code: string): string {
 export const SETUP_INTRO_COMPUTER = 'Sign in to open your sessions on this computer from your phone or another computer. Optional: everything works without an account.'
 /** The signed-out card on a phone, under "Use your computers on this iPhone". */
 export const SETUP_INTRO_PHONE = 'Sign in with the account your computer uses. Optional: everything works without an account.'
+/** The signed-out card on a phone with its scanner: where the code to scan lives. */
+export const SCAN_INTRO_PHONE = 'In OpenAgentd on your computer, open Settings → Account devices → Add a device.'
 
 /** A phone's setup title, and its first screen's: "Use your computers on this iPad". */
 export function welcomeTitle(self = thisDeviceName()): string {

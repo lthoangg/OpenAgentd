@@ -13,8 +13,16 @@ let calls: TauriCall[] = []
 let status: Record<string, unknown> = {}
 let devices: Array<Record<string, unknown>> = []
 const answer = (body: unknown) => ({ status: 200, body: JSON.stringify(body) })
+/** Synthetic: not a real invitation. */
+const INVITE = 'agentd://invite?a=offer-test&s=slot-1&k=test-only'
 mock.module('@tauri-apps/api/core', recordingInvoke(() => ({
-  desktop_cloud_call: (args: unknown) => answer((args as { path: string }).path === '/devices' ? devices : status),
+  desktop_cloud_call: (args: unknown) => {
+    const path = (args as { path: string }).path
+    if (path === '/devices') return answer(devices)
+    if (path === '/invite/start') return answer({ link: INVITE, slot_id: 'slot-1', expires_at: Date.now() + 600_000 })
+    if (path === '/invite/poll') return answer({ state: 'waiting' })
+    return answer(status)
+  },
   cloud_approval_proof: () => 'app-proof',
 }), () => calls))
 
@@ -37,9 +45,11 @@ beforeEach(() => {
   window.localStorage.clear()
   queryClient.clear()
 })
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   useTaskCardStore.setState({ invite: null, open: null })
+  // Leaving the card cancels its invitation a tick later: land it before the next test's calls.
+  await new Promise((resolve) => setTimeout(resolve, 5))
 })
 
 /** The session on screen: its lead's state, and whether it holds a reply. */
@@ -52,9 +62,11 @@ const finishReply = async () => {
   await act(async () => { lead('idle', ['user', 'text']) })
 }
 const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)) })
+/** The invitation calls the card made, by path. */
+const inviteCalls = (path: string) => calls.filter((c) => c.command === 'desktop_cloud_call' && (c.args as { path: string }).path === path)
 
 describe('AddPhoneOffer', () => {
-  it('asks nothing of the account until a reply finishes, then offers a phone', async () => {
+  it('asks nothing of the account until a reply finishes, then offers a phone and creates no invitation', async () => {
     lead('idle', [])
     show()
     await settle()
@@ -63,6 +75,7 @@ describe('AddPhoneOffer', () => {
     expect(calls).toEqual([])
     await finishReply()
     expect(await screen.findByText(LINE)).toBeTruthy()
+    expect(inviteCalls('/invite/start')).toEqual([])
   })
 
   it('offers it for a reply that finished before it was mounted', async () => {
@@ -71,11 +84,13 @@ describe('AddPhoneOffer', () => {
     expect(await screen.findByText(LINE)).toBeTruthy()
   })
 
-  it('opens the card that adds a device, and never offers again', async () => {
+  it('opens the invitation QR at once, and never offers again', async () => {
     show()
     await finishReply()
     fireEvent.click(await screen.findByRole('button', { name: 'Add your phone' }))
-    expect(await screen.findByRole('img', { name: 'QR code to get the app' })).toBeTruthy()
+    expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'QR code to get the app' })).toBeNull()
+    expect(inviteCalls('/invite/start')).toHaveLength(1)
     expect(window.localStorage.getItem(ADD_PHONE_ANSWERED_KEY)).toBe('1')
     cleanup()
     show()

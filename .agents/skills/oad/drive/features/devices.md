@@ -16,16 +16,17 @@ the computers saved by address, and the local network.
 - Joining an account with devices: "Approve on a device in your account",
   the matching code large, the recovery code the one fallback, then Done.
 - Signing out the only device that can add devices.
-- Add a device on a computer (`devices-add-phone`): a QR code for the app's
-  page, "I have the app", then the code to scan, in the page itself.
-  It stays while the window is hidden and goes on as one line when folded;
-  Review device asks about the phone's Device ID, then Add.
+- Add a device on a computer (`devices-add-phone`): the click opens the code
+  to scan at once, in the page itself; "Get the app" swaps it for the QR code
+  for the app's page and cancels the invitation, "Show a new code" asks for a
+  fresh one. It stays while the window is hidden and goes on as one line when
+  folded; Review device asks about the phone's Device ID, then Add.
 - A device asks to join (`devices-join-request`, desktop app): one line, "A
   device wants to join your account"; Later hides it and the request stays in
   Account devices; Review device opens the matching code.
 - The offer to add a phone (`devices-phone-offer`): one notice line after the
-  first reply in the desktop app, while the account has no phone; answered
-  once, it does not come back.
+  first reply in the desktop app, while the account has no phone; its button
+  opens the code to scan at once, and answered once it does not come back.
 - Account devices: signed out, Sign in and no list; signed in, one sentence
   above the list, the phone is a row of it (Details opens its Device ID), and
   Sign out is at the foot. Local servers shows nothing of the account. The

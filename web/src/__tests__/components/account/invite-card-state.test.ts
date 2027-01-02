@@ -74,6 +74,21 @@ describe('invite card machine', () => {
     expect(cancelsOnClose(INVITE_UNSTARTED)).toBe(false)
     expect(cancelsOnClose({ kind: 'added' })).toBe(false)
     expect(cancelsOnClose({ kind: 'closed' })).toBe(false)
+    // The app page already gave its invitation up when it was chosen.
+    expect(cancelsOnClose({ kind: 'app' })).toBe(false)
+  })
+
+  it('swaps an open invitation for the app page, and asks for a fresh one on "Show a new code"', () => {
+    const app = run([{ type: 'get_app' }], OPEN)
+    expect(app).toEqual({ kind: 'app' })
+    expect(invitePolled(app)).toBeNull()
+    expect(run([{ type: 'start' }], app)).toEqual({ kind: 'starting' })
+    expect(run([{ type: 'close' }], app)).toEqual({ kind: 'closed' })
+  })
+
+  it('refuses get_app where no invitation is open to replace', () => {
+    const without: InviteCardState[] = [INVITE_UNSTARTED, { kind: 'starting' }, { kind: 'app' }, { kind: 'added' }, { kind: 'closed' }]
+    for (const s of without) expect(() => machine.transition(s, { type: 'get_app' })).toThrow(IllegalTransition)
   })
 
   it('stays closed for every answer that comes after the sheet went away', () => {

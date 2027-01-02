@@ -24,7 +24,16 @@ import { qrScanMachine, SCAN_IDLE, type QrScanEvent } from './qr-scan-state'
 
 export const NOT_A_CODE =
   "That QR code is not an OpenAgentd code. Scan the code on the new iPhone, iPad or computer, or a computer's connect code."
-export const CAMERA_OFF = 'Camera access is off. Turn it on for OpenAgentd in Settings to scan a code.'
+/**
+ * Camera access is off: how to allow it. A phone still a guest also gets
+ * the way in without the camera; one already in the account has no sign-in
+ * to suggest.
+ */
+export function cameraOffMessage(guest: boolean): string {
+  return guest
+    ? 'Camera access is off. Turn it on for OpenAgentd in Settings to scan a code, or sign in instead.'
+    : 'Camera access is off. Turn it on for OpenAgentd in Settings to scan a code.'
+}
 export const ALREADY_IN = 'This phone is already in your account. To add another iPhone, iPad or computer, scan the code it shows.'
 /** This phone cannot hold an account (the shell says why in `unsupported`). */
 export const ADD_NOT_HERE = 'Adding devices is not available on this phone.'
@@ -68,7 +77,8 @@ export function useScanAnyCode({ onConnect, onJoining, onAddComputer, onAddAfter
     move({ type: 'scan' })
     const outcome = await scanQrCode().finally(() => move({ type: 'closed' }))
     if (outcome.kind === 'denied') {
-      setError(CAMERA_OFF)
+      // A guest whose accounts are not supported has no sign-in to suggest.
+      setError(cameraOffMessage(status?.state === 'guest' && status.supported))
       return
     }
     if (outcome.kind === 'failed') {

@@ -775,8 +775,19 @@ describe('a computer that creates the account or approves devices', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     // Done, said once, with the next job: adding a phone.
     expect(await screen.findByText('This computer is in your account.')).toBeTruthy()
-    expect(screen.getByRole('heading', { name: 'Add your phone' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Your phone' })).toBeTruthy()
     expect(sent).toEqual({ first: 'AAAA', second: 'CCCC' })
+    // The passive card shows no code and asks for no slot before the click.
+    expect(screen.queryByRole('img', { name: 'QR code to get the app' })).toBeNull()
+    expect(screen.queryByRole('img', { name: 'Invitation QR code' })).toBeNull()
+    server.use(
+      http.post('http://localhost/api/cloud/invite/start', () => HttpResponse.json({ link: INVITE, slot_id: 'test-slot-000000000', expires_at: Date.now() + 600_000 })),
+      http.post('http://localhost/api/cloud/invite/poll', () => HttpResponse.json({ state: 'waiting' })),
+      http.post('http://localhost/api/cloud/invite/cancel', () => HttpResponse.json({ state: 'connected', fingerprint: 'f', signer: true, server: true, client: true, relay: { state: 'online' }, sessions: 0 })),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Add your phone' }))
+    expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Get the app' })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
     await waitFor(() => expect(screen.queryByText('This computer is in your account.')).toBeNull())
     expect(await screen.findByText('Only this computer can add devices.')).toBeTruthy()
@@ -1058,25 +1069,96 @@ describe('a computer that creates the account or approves devices', () => {
       )
     }
     const to = (path: string) => seen.filter((s) => s.url.endsWith(path))
-    /** Opens the card and passes its first part, where to get the app. */
+    /** Opens the card: an explicit click asks for the invitation right away. */
     const openCode = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
-      fireEvent.click(await screen.findByRole('button', { name: 'I have the app' }))
+      await screen.findByRole('region', { name: 'Add a device' })
     }
 
-    it('shows where to get the app first, and asks for no invitation until the phone has it', async () => {
+    it('asks for no invitation until Add a device is chosen, then opens the code to scan at once', async () => {
       inDesktopApp()
       serveStatus(CONNECTED)
       serveInvite()
+      server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'waiting' })))
       renderPage()
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Add a device' }))
-      expect(await screen.findByRole('img', { name: 'QR code to get the app' })).toBeTruthy()
-      expect(screen.getByText('openagentd.dev/mobile')).toBeTruthy()
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-      await waitFor(() => expect(screen.queryByRole('region', { name: 'Add a device' })).toBeNull())
+      await screen.findByRole('button', { name: 'Add a device' })
       await new Promise((resolve) => setTimeout(resolve, 20))
       expect(seen).toEqual([])
+      expect(screen.queryByRole('img', { name: 'QR code to get the app' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Add a device' }))
+      expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+      expect(screen.queryByRole('img', { name: 'QR code to get the app' })).toBeNull()
+      expect(to('/invite/start')).toHaveLength(1)
+      expect(to('/invite/start')[0].proof).toBe('app-proof')
+    })
+
+    it('Get the app swaps the code for the download QR and cancels it, and Show a new code asks for a fresh one', async () => {
+      inDesktopApp()
+      serveStatus(CONNECTED)
+      serveInvite()
+      server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'waiting' })))
+      renderPage()
+
+      await openCode()
+      fireEvent.click(screen.getByRole('button', { name: 'Get the app' }))
+      expect(await screen.findByRole('img', { name: 'QR code to get the app' })).toBeTruthy()
+      expect(screen.getByText('openagentd.dev/mobile')).toBeTruthy()
+      expect(screen.queryByRole('img', { name: 'Invitation QR code' })).toBeNull()
+      await waitFor(() => expect(to('/invite/cancel')).toHaveLength(1))
+      expect(to('/invite/start')).toHaveLength(1)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show a new code' }))
+      expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+      expect(screen.queryByRole('img', { name: 'QR code to get the app' })).toBeNull()
+      expect(to('/invite/start')).toHaveLength(2)
+    })
+
+    it('waits for the cancellation to land before a fresh code, so it cannot cancel the new invitation', async () => {
+      inDesktopApp()
+      serveStatus(CONNECTED)
+      // What happened, in order: a start asked for while the cancellation is
+      // still landing would let the server cancel the fresh slot instead.
+      const events: string[] = []
+      server.use(
+        http.post(START_URL, () => {
+          events.push('start')
+          return HttpResponse.json({ link: INVITE, slot_id: SLOT, expires_at: Date.now() + 600_000 })
+        }),
+        http.post(CANCEL_INVITE_URL, async () => {
+          events.push('cancel asked')
+          await new Promise((resolve) => setTimeout(resolve, 30))
+          events.push('cancel settled')
+          return HttpResponse.json(CONNECTED)
+        }),
+        http.post(POLL_URL, () => HttpResponse.json({ state: 'waiting' })),
+      )
+      renderPage()
+
+      await openCode()
+      fireEvent.click(screen.getByRole('button', { name: 'Get the app' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Show a new code' }))
+      await waitFor(() => expect(events).toContain('cancel settled'))
+      await waitFor(() => expect(events.filter((e) => e === 'start')).toHaveLength(2))
+      expect(events.indexOf('cancel settled')).toBeLessThan(events.lastIndexOf('start'))
+    })
+
+    it('folds to one line without asking for another invitation, and opens the same code again', async () => {
+      inDesktopApp()
+      serveStatus(CONNECTED)
+      serveInvite()
+      server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'waiting' })))
+      renderPage()
+
+      await openCode()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold' }))
+      expect(await screen.findByText('Waiting for your new device')).toBeTruthy()
+      expect(screen.queryByRole('img', { name: 'Invitation QR code' })).toBeNull()
+      expect(to('/invite/start')).toHaveLength(1)
+      expect(to('/invite/cancel')).toHaveLength(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+      expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+      expect(to('/invite/start')).toHaveLength(1)
     })
 
     it('keeps the code when the window is hidden, and cancels it on Cancel invitation', async () => {
@@ -1114,6 +1196,9 @@ describe('a computer that creates the account or approves devices', () => {
       const question = await screen.findByRole('dialog')
       expect(screen.getByText('This computer checks every device before it joins.')).toBeTruthy()
       expect(await screen.findByText('iOS · 5D1E 0A77')).toBeTruthy()
+      // What adding it would let it do: it opens computers, and can add devices.
+      expect(screen.getByText('Asks to open your computers.')).toBeTruthy()
+      expect(screen.getByText('It can add devices.')).toBeTruthy()
       expect(screen.getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
       expect(to('/invite/start')[0].proof).toBe('app-proof')
       expect(to('/invite/poll')[0]).toEqual({ url: POLL_URL, body: { slot_id: SLOT }, proof: 'app-proof' })
@@ -1153,7 +1238,7 @@ describe('a computer that creates the account or approves devices', () => {
       expect(screen.getByRole('button', { name: 'Review device' })).toBeTruthy()
     })
 
-    it('keeps the link behind the password warning, and the matching code as the fallback', async () => {
+    it('keeps the link behind the password warning, groups the join instructions there, and keeps the matching code as the fallback', async () => {
       inDesktopApp()
       serveStatus(CONNECTED)
       serveInvite()
@@ -1165,12 +1250,29 @@ describe('a computer that creates the account or approves devices', () => {
       expect(screen.queryByText(INVITE)).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: "Can't scan? Use a link" }))
       expect(screen.getByText('This link works like a password')).toBeTruthy()
+      // The grouped instructions sit with the warning; the link stays hidden.
       expect(screen.queryByText(INVITE)).toBeNull()
+      expect(screen.getByText('Another computer or server')).toBeTruthy()
+      expect(screen.getByText(/More options/)).toBeTruthy()
+      expect(screen.getByText('Join with a link')).toBeTruthy()
+      expect(screen.getByText(/hidden prompt/)).toBeTruthy()
+      // Each command names itself and nothing else: no secret sits in one.
+      for (const command of ['agentd remote join', 'agentd server start --cloud', 'agentd remote login']) {
+        expect(screen.getByText(command).textContent).toBe(command)
+      }
+      // Moving through the instructions asks for no new invitation.
+      expect(to('/invite/start')).toHaveLength(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+      expect(await screen.findByRole('img', { name: 'Invitation QR code' })).toBeTruthy()
+      expect(to('/invite/start')).toHaveLength(1)
+
+      fireEvent.click(screen.getByRole('button', { name: "Can't scan? Use a link" }))
       fireEvent.click(screen.getByRole('button', { name: 'Show link' }))
       expect(screen.getByText(INVITE)).toBeTruthy()
       fireEvent.click(screen.getByRole('button', { name: 'Show QR code' }))
       fireEvent.click(screen.getByRole('button', { name: 'Use a matching code instead' }))
       expect(screen.getByText(/check the matching code is the same on both screens/)).toBeTruthy()
+      expect(to('/invite/start')).toHaveLength(1)
     })
 
     it('says someone else has the invitation when two devices prove it', async () => {
@@ -1183,6 +1285,37 @@ describe('a computer that creates the account or approves devices', () => {
       await openCode()
       expect(await screen.findByText(/Someone else has this invitation, so nobody was added/)).toBeTruthy()
       expect(screen.getByRole('button', { name: 'Show a new code' })).toBeTruthy()
+    })
+
+    it('asks only to be opened for a candidate that asked for no client role', async () => {
+      inDesktopApp()
+      serveStatus(CONNECTED)
+      serveInvite()
+      server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'candidate', candidate: { enrollment_id: 'enr-8', fingerprint: '3F9A 21C4', kind: 'macos', server: true, client: false } })))
+      renderPage()
+
+      await openCode()
+      fireEvent.click(await screen.findByRole('button', { name: 'Review device' }))
+      const question = await screen.findByRole('dialog')
+      expect(within(question).getByText('macOS · 3F9A 21C4')).toBeTruthy()
+      expect(within(question).getByText('Asks to be opened by your devices.')).toBeTruthy()
+      expect(question.textContent).not.toContain('add devices')
+      expect(question.textContent).not.toContain('open your computers')
+    })
+
+    it('claims no roles for a candidate whose shell reports none', async () => {
+      inDesktopApp()
+      serveStatus(CONNECTED)
+      serveInvite()
+      server.use(http.post(POLL_URL, () => HttpResponse.json({ state: 'candidate', candidate: { enrollment_id: 'enr-7', fingerprint: 'C1C1 0000', kind: 'linux' } })))
+      renderPage()
+
+      await openCode()
+      fireEvent.click(await screen.findByRole('button', { name: 'Review device' }))
+      const question = await screen.findByRole('dialog')
+      expect(within(question).getByText('Linux · C1C1 0000')).toBeTruthy()
+      expect(question.textContent).not.toContain('Asks to')
+      expect(within(question).getByText('Add it only if the new device shows the same Device ID.')).toBeTruthy()
     })
 
     it('is not offered in a plain browser, which has no proof to give', async () => {

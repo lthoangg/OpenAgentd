@@ -4,8 +4,9 @@
  * not by a server's `/api/cloud`. Signed out or on the way in, the setup's
  * three steps (`AccountSetup`): Sign in in the browser, then what the
  * account asks (save the recovery code, or approve this phone on a device
- * already in it), with **Scan QR code** beside Sign in for a computer that
- * shows its Add a device code. Nothing here blocks or nags. It is shown in
+ * already in it), with **Scan QR code** first and primary, for a computer
+ * that shows its Add a device code, and Sign in beside it for the first
+ * computer. Nothing here blocks or nags. It is shown in
  * one place, the sheet the Computers screen opens (`AccountSheet`), which
  * Settings → Account devices opens too, and on a new device's first screen.
  *
@@ -26,6 +27,7 @@ import {
   ClosingCopy,
   FEATURE_NAME,
   SETUP_INTRO_PHONE,
+  SCAN_INTRO_PHONE,
   UnavailableCopy,
   welcomeTitle,
 } from '@/components/settings/pages/remote-copy'
@@ -121,7 +123,7 @@ function PendingSection({ onReview }: { onReview: (row: PendingRow) => void }) {
 }
 
 export function PhoneAccountContent({ onScan, large = false }: {
-  /** Scan QR code beside Sign in: where the screen has the scanner (Computers, the first screen). */
+  /** Scan QR code first and primary: where the screen has the scanner (Computers, the first screen). Without it, Sign in leads. */
   onScan?: () => void
   /** The first screen: the Sign in and Scan buttons stretch to the width. */
   large?: boolean
@@ -167,7 +169,7 @@ export function PhoneAccountContent({ onScan, large = false }: {
         step={step}
         thisOne={thisOne}
         // The first screen's large title already says it.
-        intro={{ title: large ? null : welcomeTitle(self), body: SETUP_INTRO_PHONE }}
+        intro={{ title: large ? null : welcomeTitle(self), body: onScan ? SCAN_INTRO_PHONE : SETUP_INTRO_PHONE }}
         busy={busy}
         autoOpen
         openWindow={phoneCloudOpenSignIn}

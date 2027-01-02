@@ -1141,3 +1141,90 @@ fn a_new_phone_joins_when_another_phone_scans_its_code() {
         assert!(!dir.join("cloud").join("identity.json").exists());
     });
 }
+
+/// The invitation the other way round: a computer holds the account and
+/// invites, and the new phone joins through the app's own
+/// `cloud_join_invite` command. The signer sees the one candidate and adds
+/// it only on its tap; the joined phone then reaches the computer through
+/// the bridge, and a reopen lands on the same address and key.
+#[test]
+fn a_phone_joins_with_a_computers_invitation_and_reaches_it() {
+    let _turn = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    tauri::async_runtime::block_on(async {
+        let fake = fake_cloud::Fake::new();
+        let base = fake.serve().await;
+        std::env::set_var("OPENAGENTD_CLOUD_API", &base);
+        std::env::set_var("OPENAGENTD_CLOUD_ACCOUNT", "https://account.openagentd.dev");
+        let (dir, _) = init_phone();
+        assert!(
+            matches!(cloud::cloud_status().await, Status::Guest { .. }),
+            "a guest before joining"
+        );
+
+        // A computer of its own holds the account: trusted, the signer.
+        let mut computer = signer_with_account(&fake, &base).await;
+        let invite = flows::start_invite(&mut computer).await.unwrap();
+        let link = invite.link();
+        assert!(link.starts_with("agentd://invite?"));
+
+        // The phone joins with the link, through the command the page calls.
+        let Status::Invited { .. } = cloud::cloud_join_invite(link.to_string()).await.unwrap() else {
+            panic!("the join starts as invited")
+        };
+        // The candidate waits for the person; nothing is added before that.
+        let mut candidate = None;
+        for _ in 0..400 {
+            if let flows::Candidates::One(c) = flows::check_candidates(&computer, &invite).await.unwrap() {
+                candidate = Some(c);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let c = candidate.expect("the phone claimed the invitation");
+        assert_eq!(c.roles, openagentd_cloud::keys::Roles::CLIENT, "the phone asks for client-only roles");
+        assert_eq!(computer.roster.as_ref().unwrap().version(), 1, "checking never adds");
+
+        // The person taps Add with the desktop's default grant (a signer
+        // for the client role): the phone joins as a client that can add.
+        let grant = flows::Grant {
+            signer: true,
+            roles: openagentd_cloud::keys::Roles::CLIENT,
+        };
+        let added = flows::add_invited(&mut computer, invite, &c.enrollment_id, grant)
+            .await
+            .unwrap();
+        assert_eq!(added.version(), 2);
+
+        let Status::Connected { signer: true, .. } =
+            wait("the phone joins", |s| matches!(s, Status::Connected { .. })).await
+        else {
+            unreachable!()
+        };
+        assert!(dir.join("cloud").join("identity.json").exists());
+        let rows = cloud::cloud_devices().await.unwrap();
+        assert_eq!(rows.len(), 2);
+        assert!(
+            rows.iter().any(|d| d.me && d.client && !d.server && d.signer),
+            "the joined phone is a client that can also add"
+        );
+        assert!(rows.iter().any(|d| !d.me && d.signer), "the computer stayed the signer");
+
+        // The joined phone reaches the computer through the bridge; a
+        // reopen keeps the page's address and key.
+        let stop = computer_online(&computer).await;
+        let id = computer.cloud.device_id();
+        let origin = cloud::open_bridge(&id).await.unwrap();
+        let key = cloud::bridge_key(&origin).expect("the page's key");
+        assert_eq!(page_request(&origin, &key).await.as_deref(), Some("HTTP/1.1 200 OK"));
+        cloud::drop_bridge(&id).await;
+        assert_eq!(cloud::open_bridge(&id).await.unwrap(), origin);
+        assert!(
+            cloud::bridge_key(&origin).as_deref() == Some(key.as_str()),
+            "the reopen keeps the page's key"
+        );
+        assert_eq!(page_request(&origin, &key).await.as_deref(), Some("HTTP/1.1 200 OK"));
+
+        drop(stop);
+        cloud::cloud_sign_out().await.unwrap();
+    });
+}

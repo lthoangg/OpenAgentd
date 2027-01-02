@@ -123,8 +123,24 @@ describe('Account page', () => {
     expect(await screen.findByRole('heading', { name: 'Use your computers on this phone' })).toBeTruthy()
     expect(screen.getByText(/Sign in with the account your computer uses/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+    // No scanner on this surface: Sign in leads, and there is no Scan button.
+    expect(screen.queryByRole('button', { name: 'Scan QR code' })).toBeNull()
     // No code of its own for another phone to scan.
     expect(screen.queryByRole('img')).toBeNull()
+    expect(ran('cloud_sign_in')).toHaveLength(0)
+  })
+
+  it('leads a scanner surface with where the code lives, keeping Sign in for the first device', async () => {
+    shell({ state: 'guest', notice: null, supported: true }, { cloud_sign_in: () => status })
+    render(<PhoneAccountContent onScan={() => undefined} />)
+
+    expect(await screen.findByRole('heading', { name: 'Use your computers on this phone' })).toBeTruthy()
+    expect(screen.getByText('In OpenAgentd on your computer, open Settings → Account devices → Add a device.')).toBeTruthy()
+    expect(screen.queryByText(/Sign in with the account your computer uses/)).toBeNull()
+    const scanButton = screen.getByRole('button', { name: 'Scan QR code' })
+    expect(scanButton.getAttribute('data-variant')).toBe('primary')
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByText('Setting up your first device? Sign in.')).toBeTruthy()
     expect(ran('cloud_sign_in')).toHaveLength(0)
   })
 

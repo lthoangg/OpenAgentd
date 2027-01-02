@@ -1,7 +1,8 @@
-// Add a phone from a computer that can add devices: where to get the app
-// first, then the code to scan, which stays while the window is hidden, and
-// Add once the phone shows up. It opens in the Settings page; Back leaves it
-// waiting as one line.
+// Add a phone from a computer that can add devices: the code to scan right
+// away, which stays while the window is hidden; "Get the app" swaps it for
+// the download QR and cancels it, and "Show a new code" asks for a fresh
+// one. Add once the phone shows up. It opens in the Settings page; Back
+// leaves it waiting as one line.
 // Feature notes: ../../features/devices.md
 import { ME, PHONE, cloudStandIn, connected, desktopShellStandIn, openAccountDevices } from "../cloud-stand-in.mjs"
 
@@ -18,19 +19,30 @@ export default async function devicesAddPhone(ctx) {
   let dialog
   let sheet
 
-  await step("Add a device shows where to get the app, and asks for no code yet", async () => {
+  await step("Add a device opens the code to scan at once, and asks for nothing before the click", async () => {
     dialog = await openAccountDevices(ctx, () => desktopShellStandIn(page))
+    expect(calls("POST /invite/start")).toHaveLength(0)
     await dialog.getByRole("button", { name: "Add a device", exact: true }).click()
     sheet = page.getByRole("region", { name: "Add a device" })
-    await expect(sheet.getByRole("img", { name: "QR code to get the app" })).toBeVisible()
-    await expect(sheet.getByText("openagentd.dev/mobile")).toBeVisible()
-    expect(calls("POST /invite/start")).toHaveLength(0)
+    await expect(sheet.getByRole("img", { name: "Invitation QR code" })).toBeVisible()
+    await expect(sheet.getByRole("img", { name: "QR code to get the app" })).toHaveCount(0)
+    await expect(sheet.getByText(/also if you switch windows/)).toBeVisible()
+    expect(calls("POST /invite/start")).toHaveLength(1)
   })
 
-  await step("I have the app: the code to scan", async () => {
-    await sheet.getByRole("button", { name: "I have the app" }).click()
+  await step("Get the app swaps the code for the download QR and cancels the invitation", async () => {
+    await sheet.getByRole("button", { name: "Get the app" }).click()
+    await expect(sheet.getByRole("img", { name: "QR code to get the app" })).toBeVisible()
+    await expect(sheet.getByText("openagentd.dev/mobile")).toBeVisible()
+    await expect(sheet.getByRole("img", { name: "Invitation QR code" })).toHaveCount(0)
+    expect(calls("POST /invite/cancel")).toHaveLength(1)
+  })
+
+  await step("Show a new code asks for a fresh invitation", async () => {
+    await sheet.getByRole("button", { name: "Show a new code" }).click()
     await expect(sheet.getByRole("img", { name: "Invitation QR code" })).toBeVisible()
-    await expect(sheet.getByText(/also if you switch windows/)).toBeVisible()
+    await expect(sheet.getByRole("img", { name: "QR code to get the app" })).toHaveCount(0)
+    expect(calls("POST /invite/start")).toHaveLength(2)
   })
 
   await step("the code stays when the window is hidden", async () => {
@@ -41,7 +53,8 @@ export default async function devicesAddPhone(ctx) {
       document.dispatchEvent(new Event("visibilitychange"))
     })
     await expect(sheet.getByRole("img", { name: "Invitation QR code" })).toBeVisible()
-    expect(calls("POST /invite/cancel")).toHaveLength(0)
+    // The one cancel is the Get the app step's; hiding the window cancels nothing.
+    expect(calls("POST /invite/cancel")).toHaveLength(1)
   })
 
   await step("Back leaves it waiting as one line, and Settings works", async () => {
@@ -49,7 +62,7 @@ export default async function devicesAddPhone(ctx) {
     await expect(sheet).toHaveCount(0)
     await expect(line).toContainText("Waiting for your new device")
     await expect(dialog).toBeVisible()
-    expect(calls("POST /invite/cancel")).toHaveLength(0)
+    expect(calls("POST /invite/cancel")).toHaveLength(1)
   })
 
   await step("the phone scanned it: the line says so", async () => {
@@ -78,6 +91,6 @@ export default async function devicesAddPhone(ctx) {
     await expect(page.getByText("Device added")).toBeVisible()
     await expect(dialog.getByText("Drive iPhone").first()).toBeVisible()
     expect(calls("POST /invite/add")[0].body).toEqual({ enrollment_id: "enr-drive", signer: true, server: false, client: true })
-    expect(calls("POST /invite/cancel")).toHaveLength(0)
+    expect(calls("POST /invite/cancel")).toHaveLength(1)
   })
 }

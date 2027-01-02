@@ -121,14 +121,24 @@ const headings = () => screen.queryAllByRole('heading', { level: 2 }).map((h) =>
 const rowOf = (name: string) => screen.getByText(name).closest('[data-server-row]') as HTMLElement
 
 describe('the first screen of a new phone', () => {
-  it('offers Sign in and Scan QR code, with the local network one link away', async () => {
+  it('offers Scan QR code first and primary, says where the code lives, and keeps Sign in for the first device', async () => {
     scanned = 'agentd://invite?a=test-account-0000000000&s=test-slot-000000000&k=test-only'
     shell(GUEST, { cloud_join_invite: () => { status = { state: 'invited', fingerprint: 'AA11 BB22', kind: 'ios' }; return status } }, app({ servers: [] }))
     render(<ServersScreen active />)
 
     expect(await screen.findByText('Use your computers on this phone')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
-    expect(screen.getByText('Scan the code your computer shows under Add a device.')).toBeTruthy()
+    // Scan comes first and is the primary action; the intro says where the
+    // code lives on the computer, and Sign in stays for the first device.
+    const scanButton = screen.getByRole('button', { name: 'Scan QR code' })
+    const signInButton = screen.getByRole('button', { name: 'Sign in' })
+    expect(scanButton.getAttribute('data-variant')).toBe('primary')
+    expect(scanButton.compareDocumentPosition(signInButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(signInButton.getAttribute('data-variant')).not.toBe('primary')
+    expect(screen.getByText('In OpenAgentd on your computer, open Settings → Account devices → Add a device.')).toBeTruthy()
+    expect(screen.getByText('Setting up your first device? Sign in.')).toBeTruthy()
+    // The sign-in-first intro and the scan hint do not repeat on this card.
+    expect(screen.queryByText(/Sign in with the account your computer uses/)).toBeNull()
+    expect(screen.queryByText('Scan the code your computer shows under Add a device.')).toBeNull()
     // No code of its own: the device already in the account shows the code.
     expect(screen.queryByRole('img')).toBeNull()
     expect(ran('cloud_sign_in')).toHaveLength(0)
@@ -167,7 +177,11 @@ describe('the first screen of a new phone', () => {
     await screen.findByRole('heading', { name: 'Use your computers on this phone' })
     fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
 
-    expect((await screen.findByRole('alert')).textContent).toContain('Camera access is off.')
+    const alert = (await screen.findByRole('alert')).textContent
+    expect(alert).toContain('Camera access is off.')
+    // It says how to allow the camera, and the way in without it.
+    expect(alert).toContain('Turn it on for OpenAgentd in Settings')
+    expect(alert).toContain('or sign in instead')
   })
 
   it('shows scan failures on the first screen with the scanner error behind Details', async () => {
@@ -583,6 +597,32 @@ describe('one QR scanner for all three kinds of code', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(NOT_A_CODE)
     expect(NOT_A_CODE).toContain('new iPhone, iPad or computer')
     expect(NOT_A_CODE).toContain('connect code')
+  })
+
+  it('does not suggest signing in when the camera is off for a phone already in the account', async () => {
+    cameraPermission = 'denied'
+    shell(CONNECTED)
+    render(<ServersScreen active onOpenSessions={() => {}} />)
+    await screen.findByText('Home NAS')
+    fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
+
+    const alert = (await screen.findByRole('alert')).textContent
+    expect(alert).toContain('Camera access is off.')
+    expect(alert).toContain('Turn it on for OpenAgentd in Settings')
+    expect(alert).not.toContain('sign in instead')
+  })
+
+  it('does not suggest signing in when the camera is off on a phone whose accounts are not supported', async () => {
+    cameraPermission = 'denied'
+    shell({ state: 'guest', notice: null, supported: false, unsupported: 'Accounts need Android 11 or later.' })
+    render(<ServersScreen active onOpenSessions={() => {}} />)
+    await screen.findByText('Accounts need Android 11 or later.')
+    fireEvent.click(screen.getByRole('button', { name: 'Scan QR code' }))
+
+    const alert = (await screen.findByRole('alert')).textContent
+    expect(alert).toContain('Camera access is off.')
+    expect(alert).toContain('Turn it on for OpenAgentd in Settings')
+    expect(alert).not.toContain('sign in instead')
   })
 
   it('opens Add this computer for a sign-in code when this phone approves', async () => {

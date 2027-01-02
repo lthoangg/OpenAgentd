@@ -302,7 +302,7 @@ export function RemoteControlSection({ around }: {
         onClose: () => sendPairing({ type: 'doneSeen' }),
         // The next job after the first computer: its phone, scanned from here.
         next: status.state === 'connected' && status.signer && canApproveHere()
-          ? <DesktopAddDeviceCard inline={{ title: 'Add your phone' }} onClose={() => sendPairing({ type: 'doneSeen' })} />
+          ? <DesktopAddDeviceCard inline={{ title: 'Your phone' }} onClose={() => sendPairing({ type: 'doneSeen' })} />
           : undefined,
       }}
     />

@@ -8,6 +8,9 @@
  * A change is made with the reader's place held: a row drawn before and
  * after it keeps its position on screen, so a height that changed while the
  * row was out of the page (the window was resized) never moves the view.
+ * The list keeps its old height as a floor until that is done: the boxes'
+ * heights are guesses, and a page that was shorter for a moment had its
+ * scroll position cut to its new end by the browser, thousands of px lost.
  *
  * A list that starts afresh with ``startNear`` (a chat opening, its history
  * arriving, another chat in the same view) draws about two screens around
@@ -21,7 +24,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { contentTop } from './transcript-dom'
-import { measureStrides, nextRange, reconcileRange, spacerHeight, startRange, type WindowMeasures, type WindowRange } from '@/utils/transcript-window'
+import { averageStride, measureStrides, nextRange, reconcileRange, spacerHeight, startRange, type WindowMeasures, type WindowRange } from '@/utils/transcript-window'
 
 /** Screens of rows kept drawn above and below the view, and the drop line. */
 const KEEP_SCREENS = 3
@@ -196,6 +199,7 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     const container = containerRef.current
     if (!enabled || !root || !container) return true
     if (isHeldRef.current()) return false
+    container.style.minHeight = ''
     const drawn = rowElements(container)
     const at = rangeRef.current
     const rowKeys = keysRef.current
@@ -219,6 +223,8 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     // The list is on screen but none of its drawn rows are (a drag of the
     // scrubber, a jump): draw before the next paint.
     const box = container.getBoundingClientRect()
+    container.style.minHeight = `${box.height}px`
+    measuresRef.current.estimate = averageStride(measuresRef.current)
     const blank = box.bottom > viewTop && box.top < viewTop + view.height && (view.tops[0] > view.height || view.bottom < 0)
     apply(next, blank && !inCommit)
     return true
@@ -240,14 +246,16 @@ export function useTranscriptWindow({ scrollRef, containerRef, keys: passedKeys,
     // of the height above moved a chat that had just opened up from its end;
     // left alone, the view was blank until the next resize put it back.
     if (isFollowingRef.current()) {
+      container.style.minHeight = ''
       keepEndRef.current?.()
       return
     }
-    if (holdPlaceRef.current?.() || !anchor) return
-    const el = rowElements(container).find((row) => row.dataset.windowRow === anchor.key)
-    if (!el) return
-    const dy = contentTop(root, el) - anchor.top
-    if (Math.abs(dy) >= 1) root.scrollTop += dy
+    if (!holdPlaceRef.current?.() && anchor) {
+      const el = rowElements(container).find((row) => row.dataset.windowRow === anchor.key)
+      const dy = el ? contentTop(root, el) - anchor.top : 0
+      if (Math.abs(dy) >= 1) root.scrollTop += dy
+    }
+    container.style.minHeight = ''
   }, [before, containerRef, range.first, range.last, scrollRef])
 
   // A fresh list, once the view is in place (the chat put at its end or

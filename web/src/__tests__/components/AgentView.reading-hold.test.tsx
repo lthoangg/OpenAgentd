@@ -112,6 +112,18 @@ describe('useReadingHold', () => {
     expect(heightAt('[data-history-runway]')).toBe('900px')
   })
 
+  it('gives the runway what a change above took away, without a scroll write', () => {
+    grown = 300
+    const { root, scroll, topOf, heightAt } = open()
+    scroll(1000)
+    const before = topOf('b8')
+    grown = 0
+    resized()
+    expect(root.scrollTop).toBe(1000)
+    expect(topOf('b8')).toBe(before)
+    expect(heightAt('[data-history-runway]')).toBe('300px')
+  })
+
   it('writes only what the room above could not take', () => {
     const { root, scroll, heightAt } = open({ runway: 100 })
     scroll(650)

@@ -74,11 +74,13 @@ const TURN_RENDER_STEP = 80
 const TOUCH_TURN_RENDER_STEP = 16
 const TOUCH_FLING_RENDER_STEP = 4
 /**
- * Touch: empty room kept above the first turn while there is more to come,
- * in screens. Earlier turns land in it without moving the view; topped up
+ * Touch: empty room kept above the first turn while the reader is away from
+ * it, in screens. Earlier turns land in it without moving the view; topped up
  * only at rest, it must last a run of flings (3000px each on an iPhone).
  */
-const RUNWAY_SCREENS = 60
+const RUNWAY_SCREENS = 120
+/** Mid-fling, turns land only with this many screens of it left: a few long ones are several screens. */
+const RUNWAY_SPARE_SCREENS = 10
 /** With this many loaded turns or fewer left to reveal, the next page is asked for. */
 const PREFETCH_HIDDEN_TURNS = 24
 const turnRenderStep = () => (isTouch() ? TOUCH_TURN_RENDER_STEP : TURN_RENDER_STEP)
@@ -521,6 +523,13 @@ export function AgentView({
     void loadOlderPage()
   }, [loadOlderPage])
 
+  /** Turns above the first one in the page: out of it, hidden, or not loaded. */
+  const drawnFromRef = useRef(0)
+  useLayoutEffect(() => {
+    drawnFromRef.current = drawnFrom
+  })
+  const hasMoreAbove = useCallback(() => drawnFromRef.current > 0 || hasOlderHistory(useAgentStore.getState().historyPaging), [])
+
   // A reveal on its way to the screen: the scroll events of one frame ask once.
   const revealBusyRef = useRef(false)
 
@@ -536,7 +545,12 @@ export function AgentView({
   const loadOlderOnTouch = useCallback((moving: boolean): boolean => {
     const root = scrollRef.current
     if (!root || revealBusyRef.current) return false
-    if (moving && runwayPx() < root.clientHeight / 2) return false
+    // The first turn of the session: its top is the end of the scroll.
+    if (!hasMoreAbove() && root.scrollTop < runwayPx()) {
+      setRunway(0)
+      return false
+    }
+    if (moving && runwayPx() < RUNWAY_SPARE_SCREENS * root.clientHeight) return false
     if (hiddenTurnCountRef.current > 0) {
       revealBusyRef.current = true
       const release = holdView()
@@ -551,13 +565,13 @@ export function AgentView({
     if (!canRequestOlder(useAgentStore.getState().historyPaging)) return false
     void loadOlderPage()
     return true
-  }, [holdView, loadOlderPage, prefetchOlder, runwayPx, scrollRef])
+  }, [hasMoreAbove, holdView, loadOlderPage, prefetchOlder, runwayPx, scrollRef, setRunway])
 
   /**
    * At rest near the top: bring in earlier turns with no scroll to ask. On
-   * touch, first size the runway (while there is more to come and the turns
-   * fill the view, so it is there before the reader first scrolls up), then
-   * a step a frame.
+   * touch, first size the runway (while there is more to come, or the first
+   * turn is over a screen away, and the turns fill the view, so it is there
+   * before the reader first scrolls up), then a step a frame.
    */
   const fillAtRest = useCallback(() => {
     const root = scrollRef.current
@@ -567,13 +581,12 @@ export function AgentView({
       return
     }
     if (!isScrollAtRest()) return
-    const more = hiddenTurnCountRef.current > 0 || hasOlderHistory(useAgentStore.getState().historyPaging)
     const current = runwayPx()
-    if (!more) setRunway(0)
+    if (!hasMoreAbove() && root.scrollTop - current <= root.clientHeight) setRunway(0)
     else if (root.scrollHeight - current > root.clientHeight) setRunway(Math.max(current, RUNWAY_SCREENS * root.clientHeight))
     if (root.scrollTop - runwayPx() > olderZonePx(root.clientHeight)) return
     if (loadOlderOnTouch(false)) requestAnimationFrame(() => fillAtRestRef.current())
-  }, [isScrollAtRest, loadOlderOnTouch, runwayPx, scrollRef, setRunway, showEarlierTurns, touchHistory])
+  }, [hasMoreAbove, isScrollAtRest, loadOlderOnTouch, runwayPx, scrollRef, setRunway, showEarlierTurns, touchHistory])
   useEffect(() => {
     fillAtRestRef.current = fillAtRest
   })

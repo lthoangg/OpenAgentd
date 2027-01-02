@@ -107,6 +107,8 @@ async function runJourney(browser, name, run, width, report) {
   page.on("pageerror", (error) => {
     // WebKit reports a request a reload cut off as an uncaught error of this kind.
     if (WEBKIT && /due to access control checks/.test(String(error))) return
+    // And a resize that waits a frame, which Chromium does not report here.
+    if (WEBKIT && /ResizeObserver loop completed/.test(String(error))) return
     pageErrors.push(String(error))
   })
   const entry = { journey: name, width, ok: true, steps: [], pageErrors }

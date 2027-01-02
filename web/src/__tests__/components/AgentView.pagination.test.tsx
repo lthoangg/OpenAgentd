@@ -430,8 +430,8 @@ describe("AgentView — earlier turns landing above the view", () => {
 
       await rest()
 
-      expect(runwayOf(container)).toBe("30000px")
-      expect(el.scrollTop).toBe(33_000)
+      expect(runwayOf(container)).toBe("60000px")
+      expect(el.scrollTop).toBe(63_000)
       expect(firstTop(container, "u40")).toBe(before)
     })
 
@@ -446,14 +446,14 @@ describe("AgentView — earlier turns landing above the view", () => {
       // slow the machine: past the rest delay, the rest's top-up writes scrollTop.
       const clock = spyOn(performance, "now").mockReturnValue(performance.now())
       try {
-        await scrollTo(el, 30_900)
+        await scrollTo(el, 60_900)
       } finally {
         clock.mockRestore()
       }
 
       expect(container.querySelectorAll("[data-block-id]").length).toBe(16 + 4)
-      expect(el.scrollTop).toBe(30_900)
-      expect(runwayOf(container)).toBe("29600px")
+      expect(el.scrollTop).toBe(60_900)
+      expect(runwayOf(container)).toBe("59600px")
     })
 
     it("mid-fling with no runway yet, waits for the scroll to rest", async () => {
@@ -466,23 +466,28 @@ describe("AgentView — earlier turns landing above the view", () => {
       expect(el.scrollTop).toBe(600)
     })
 
-    it("with nothing more to come, the runway folds away at rest", async () => {
+    it("with nothing more to come, the runway stays until the first turn is near, then folds away at rest", async () => {
       // Every turn drawn (16 items, one touch window): only the server's pages are left.
       const { container } = render(<AgentView blocks={makeTurns(8)} currentBlocks={[]} isWorking={false} />)
       const el = getScrollEl(container)
       await readAt(el, 3000)
       await rest()
-      expect(runwayOf(container)).toBe("30000px")
+      expect(runwayOf(container)).toBe("60000px")
 
       storeState.historyPaging = { kind: "idle", cursor: null, epoch: 0 }
       // The runway is part of what scrolls, as in a browser: the reader is above the end.
-      Object.defineProperty(el, "scrollHeight", { value: 35_000, configurable: true, writable: true })
-      await scrollTo(el, 32_900)
+      Object.defineProperty(el, "scrollHeight", { value: 65_000, configurable: true, writable: true })
+      // A screen or more away it stays: the turns above may turn out taller mid-fling.
+      await scrollTo(el, 62_900)
+      await rest()
+      expect(runwayOf(container)).toBe("60000px")
+
+      await scrollTo(el, 60_400)
       const before = firstTop(container, "u0")
       await rest()
 
       expect(runwayOf(container)).toBe("0px")
-      expect(el.scrollTop).toBe(2900)
+      expect(el.scrollTop).toBe(400)
       expect(firstTop(container, "u0")).toBe(before)
     })
 
@@ -505,7 +510,7 @@ describe("AgentView — earlier turns landing above the view", () => {
       expect(mockLoadOlderMessages).toHaveBeenCalledTimes(2)
       expect(container.querySelectorAll("[data-block-id]").length).toBe(6 + 16)
       expect(firstTop(container, "u0")).toBe(before)
-      expect(runwayOf(container)).toBe("30000px")
+      expect(runwayOf(container)).toBe("60000px")
     })
   })
 })

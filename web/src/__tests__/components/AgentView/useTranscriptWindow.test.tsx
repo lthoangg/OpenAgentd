@@ -107,6 +107,23 @@ afterEach(() => {
 })
 
 describe('useTranscriptWindow', () => {
+  // Shorter for a moment, the page had its scroll position cut to its end by
+  // the browser, and the reader lost thousands of px.
+  it('keeps the list as tall as it was until the place is held', async () => {
+    const floors: string[] = []
+    holdPlace = () => {
+      floors.push((scroller!.firstElementChild as HTMLElement).style.minHeight)
+      return true
+    }
+    mount()
+    await scrollToRow(100)
+    floors.length = 0
+    await scrollToRow(60)
+    expect(floors.length).toBeGreaterThan(0)
+    for (const floor of floors) expect(parseFloat(floor)).toBeGreaterThan(keys.length * ROW)
+    expect((scroller!.firstElementChild as HTMLElement).style.minHeight).toBe('')
+  })
+
   it('drops rows far from the view, for a box as tall as they were', async () => {
     const { container } = mount()
     await scrollToRow(100)
@@ -259,24 +276,19 @@ describe('useTranscriptWindow: opening a session', () => {
     expect(container.querySelector('[data-window-row="r199"]')).toBeNull()
   })
 
-  it('holds the reader when a render alone changes the height guessed above them', async () => {
-    let holds = 0
-    holdPlace = () => { holds += 1; return false }
+  it('keeps the height guessed above the reader through a render that changes no rows', async () => {
     const { rerender } = render(<Chat rowKeys={keys} near={100} />)
     const { first, last, before } = win!
     // The drawn rows turn out taller: the rows above, never drawn, are
-    // guessed taller too, but only the next render (a reply starting) says so.
+    // guessed taller too, but only once the drawn rows change.
     rowHeight = ROW + 1
     await act(async () => {
       scroller!.dispatchEvent(new Event('scroll'))
       await new Promise((resolve) => setTimeout(resolve, 50))
     })
-    holds = 0
     rerender(<Chat rowKeys={keys} near={100} />)
 
-    expect(win).toMatchObject({ first, last })
-    expect(win!.before).toBeGreaterThan(before)
-    expect(holds).toBeGreaterThan(0)
+    expect(win).toMatchObject({ first, last, before })
   })
 
   it('draws every row where the page has no layout', () => {

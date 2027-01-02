@@ -13,7 +13,8 @@
  * and ``scrollTop`` is not written: the box standing for turns that are not
  * drawn (``TranscriptRows``; its height is mostly a guess, and is worked out
  * afresh whenever the drawn rows change), then, on touch, the runway kept
- * above the first turn while there is more to come.
+ * above the first turn. A box that stood for more than its turns turned out
+ * to need leaves the difference to the runway.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { blockElement, contentTop, readingElement } from './transcript-dom'
@@ -71,10 +72,11 @@ export function useReadingHold({ scrollRef, contentRef, sessionId, active, isFol
       dy = contentTop(root, block) - reading.blockTop
     }
     if (Math.abs(dy) >= 1) {
-      // Only room that is there gives way; a runway is made at rest (``setRunway``).
+      // Only room that is there gives way; the runway may also take on what
+      // went, and is trimmed at rest (``setRunway``).
       for (const room of [root.querySelector<HTMLElement>('[data-window-rows] > [data-window-spacer="before"]'), runwayRef.current]) {
         const height = parseFloat(room?.style.height ?? '') || 0
-        if (!room || height <= 0) continue
+        if (!room || (height <= 0 && !(dy < 0 && room === runwayRef.current))) continue
         const taken = Math.min(dy, height)
         room.style.height = `${height - taken}px`
         dy -= taken

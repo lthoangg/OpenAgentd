@@ -47,12 +47,17 @@ export interface WindowMargins {
 export interface WindowMeasures {
   strides: Map<string, number>
   gap: number
+  /**
+   * The average as of the last range change, which the boxes are drawn with:
+   * a box that followed the live average would change height on any render.
+   */
+  estimate?: number
 }
 
 /** A stride for a row never drawn: the measured average, or this before any. */
 const FALLBACK_STRIDE = 200
 
-function averageStride(measures: WindowMeasures): number {
+export function averageStride(measures: WindowMeasures): number {
   if (measures.strides.size === 0) return FALLBACK_STRIDE
   let sum = 0
   for (const stride of measures.strides.values()) sum += stride
@@ -79,7 +84,7 @@ export function measureStrides(keys: readonly string[], range: WindowRange, view
 /** The height of the box standing for rows ``[from, to)``; 0 when it is empty. */
 export function spacerHeight(keys: readonly string[], from: number, to: number, measures: WindowMeasures): number {
   if (to <= from) return 0
-  const estimate = averageStride(measures)
+  const estimate = measures.estimate ?? averageStride(measures)
   let sum = 0
   for (let i = from; i < to; i++) sum += measures.strides.get(keys[i]) ?? estimate
   return Math.max(0, sum - measures.gap)

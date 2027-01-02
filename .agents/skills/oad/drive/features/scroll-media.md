@@ -34,4 +34,4 @@ finger's fling is not cut short by them either.
   `AgentView/useReadingHold`, also fling through such a chat in the iOS
   Simulator.
 - A long run of flings with no rest can still use up the room above
-  (sixty screens); it is refilled when the scroll rests.
+  (120 screens); it is refilled when the scroll rests.

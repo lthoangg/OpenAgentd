@@ -18,6 +18,8 @@
 //! - `media`: like `chat` without the shell calls; every other answer shows
 //!   an image (`shots/<i>.png`), and every sixth a video (`shots/<i>.webm`),
 //!   which the caller puts in the workspace folder.
+//! - `mixed`: answers of very different heights in turn: one line, long
+//!   prose, a wide table, a section, an image (`shots/<i>.png`).
 
 use appv3_db::create_pool;
 use appv3_db::queries::*;
@@ -104,6 +106,21 @@ fn seed_transcript() {
                     save_message_id(&mut tx, &sid, NewMessage::assistant(Some(format!("{shown}{}", section(&name))))).await.unwrap();
                 }
             }
+            "mixed" => {
+                for i in 0..turns {
+                    let prompt = if i == 0 { format!("First turn {mark}: go through it all") } else { format!("Turn {i}: and then?") };
+                    save_message_id(&mut tx, &sid, NewMessage::user(prompt)).await.unwrap();
+                    let answer = match i % 5 {
+                        _ if i == turns - 1 => format!("Final turn {mark}\n\n{}", section("Final")),
+                        0 => format!("Step {i}: done."),
+                        1 => vec![format!("Step {i}. {}", "The billing module rounds once, at the invoice, and keeps four decimals before that. ".repeat(8)); 14].join("\n\n"),
+                        2 => format!("Step {i}\n\n| file | owner | before | after | status | note |\n|---|---|---|---|---|---|\n{}", "| billing/rounding.rs | payments | 1.2345 | 1.23 | open | keeps four decimals until the total |\n".repeat(18)),
+                        3 => section(&format!("Step {i}")),
+                        _ => format!("![Screen {i}](shots/{i}.png)\n\nStep {i}"),
+                    };
+                    save_message_id(&mut tx, &sid, NewMessage::assistant(Some(answer))).await.unwrap();
+                }
+            }
             "huge" => {
                 save_message_id(&mut tx, &sid, NewMessage::user(format!("First turn {mark}: check every billing case"))).await.unwrap();
                 for i in 0..turns {
@@ -115,7 +132,7 @@ fn seed_transcript() {
                 }
                 save_message_id(&mut tx, &sid, NewMessage::assistant(Some(format!("Final turn {mark}\n\n{}", section("Final"))))).await.unwrap();
             }
-            other => panic!("OAD_SEED_SHAPE must be chat, huge or media, not {other}"),
+            other => panic!("OAD_SEED_SHAPE must be chat, huge, media or mixed, not {other}"),
         }
         tx.commit().await.unwrap();
         println!("SEEDED id={}", appv3_db::codec::api_uuid(&sid));

@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url"
 
 const ROOT = fileURLToPath(new URL("../../../../../", import.meta.url))
 
-/** Returns the new session's id. `shape` is one of the seeder's: `chat`, `huge`, `media`. */
+/** Returns the new session's id. `shape` is one of the seeder's: `chat`, `huge`, `media`, `mixed`. */
 export function seedChat(sandbox, { title, mark, turns, shape = "chat" }) {
   const cargo = ["cargo", "test", "-q", "--manifest-path", `${ROOT}appv3/Cargo.toml`, "-p", "appv3-db", "--test", "seed_transcript", "--", "--ignored", "--nocapture"]
   const out = execFileSync("python3", [`${ROOT}scripts/machine_lock.py`, ...cargo], {

@@ -230,7 +230,7 @@ function RichReplyCode() {
 
 const RichReplyView = lazySurface(() => import('@/components/RichReply/RichReply'), 'RichReply', { fallback: <RichReplyCode /> })
 
-class RichReplyBoundary extends Component<{ source: string; children: ReactNode }, { failed: boolean }> {
+class RichReplyBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false }
 
   static getDerivedStateFromError(): { failed: boolean } {
@@ -242,7 +242,7 @@ class RichReplyBoundary extends Component<{ source: string; children: ReactNode 
   }
 
   render() {
-    return this.state.failed ? <HighlightedCode code={this.props.source} language={RICH_REPLY_LANG} /> : this.props.children
+    return this.state.failed ? <RichReplyCode /> : this.props.children
   }
 }
 
@@ -254,11 +254,11 @@ function richBody(codeText: string, bodies: ReadonlySet<string>): string | undef
 
 function RichReplySlot({ source }: { source: string }) {
   return (
-    <RichReplyBoundary key={source} source={source}>
-      <RichReplySourceContext.Provider value={source}>
+    <RichReplySourceContext.Provider value={source}>
+      <RichReplyBoundary key={source}>
         <RichReplyView source={source} />
-      </RichReplySourceContext.Provider>
-    </RichReplyBoundary>
+      </RichReplyBoundary>
+    </RichReplySourceContext.Provider>
   )
 }
 

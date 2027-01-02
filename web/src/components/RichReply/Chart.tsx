@@ -13,6 +13,21 @@ function finite(values: (number | null)[]): number[] {
   return values.filter((value): value is number => value != null)
 }
 
+type PointProps = {
+  data: ChartReply
+  selected: number
+  onSelect: (index: number) => void
+  onKey: (index: number, event: KeyboardEvent<HTMLButtonElement>) => void
+  points: RefObject<(HTMLButtonElement | null)[]>
+}
+
+function seriesPhrase(data: ChartReply, index: number): string {
+  return data.series.map((series) => {
+    const value = series.values[index]
+    return value == null ? `${series.name} missing` : `${series.name} ${formatValue(value)} ${data.unit}`
+  }).join(', ')
+}
+
 export function Chart({ data }: { data: ChartReply }) {
   const [view, setView] = useState<'chart' | 'table'>('chart')
   const [selected, setSelected] = useState(0)
@@ -36,10 +51,7 @@ export function Chart({ data }: { data: ChartReply }) {
     points.current[clamped]?.focus()
   }
 
-  const readout = data.series.map((series) => {
-    const value = series.values[selected]
-    return value == null ? `${series.name} missing` : `${series.name} ${formatValue(value)} ${data.unit}`
-  }).join(', ')
+  const readout = seriesPhrase(data, selected)
 
   return (
     <section className="my-3 max-w-full">
@@ -67,13 +79,7 @@ export function Chart({ data }: { data: ChartReply }) {
   )
 }
 
-function DataTable({ data, selected, onSelect, onKey, points }: {
-  data: ChartReply
-  selected: number
-  onSelect: (index: number) => void
-  onKey: (index: number, event: KeyboardEvent<HTMLButtonElement>) => void
-  points: RefObject<(HTMLButtonElement | null)[]>
-}) {
+function DataTable({ data, selected, onSelect, onKey, points }: PointProps) {
   return (
     <div className="oa-table-wrap">
       <table>
@@ -104,13 +110,7 @@ function DataTable({ data, selected, onSelect, onKey, points }: {
   )
 }
 
-function LineChart({ data, selected, onSelect, onKey, points }: {
-  data: ChartReply
-  selected: number
-  onSelect: (index: number) => void
-  onKey: (index: number, event: KeyboardEvent<HTMLButtonElement>) => void
-  points: RefObject<(HTMLButtonElement | null)[]>
-}) {
+function LineChart({ data, selected, onSelect, onKey, points }: PointProps) {
   const values = data.series.flatMap((series) => finite(series.values))
   const min = Math.min(...values)
   const max = Math.max(...values)
@@ -156,20 +156,10 @@ function LineChart({ data, selected, onSelect, onKey, points }: {
 }
 
 function pointLabel(data: ChartReply, index: number): string {
-  const parts = data.series.map((series) => {
-    const value = series.values[index]
-    return value == null ? `${series.name} missing` : `${series.name} ${formatValue(value)} ${data.unit}`
-  })
-  return `${data.labels[index]}, ${parts.join(', ')}`
+  return `${data.labels[index]}, ${seriesPhrase(data, index)}`
 }
 
-function BarChart({ data, selected, onSelect, onKey, points }: {
-  data: ChartReply
-  selected: number
-  onSelect: (index: number) => void
-  onKey: (index: number, event: KeyboardEvent<HTMLButtonElement>) => void
-  points: RefObject<(HTMLButtonElement | null)[]>
-}) {
+function BarChart({ data, selected, onSelect, onKey, points }: PointProps) {
   const values = finite(data.series[0].values)
   const min = values.length ? Math.min(...values) : 0
   const max = values.length ? Math.max(...values) : 0

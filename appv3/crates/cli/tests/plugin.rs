@@ -350,7 +350,9 @@ fn the_summary_shows_the_environment_a_server_is_started_with() {
     let out = stdout(&o);
     assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
     assert!(out.contains("tool  npx -y pkg"), "{out}");
-    assert!(out.contains("env  NODE_OPTIONS=--require ") && out.contains("hook.js, PATH=") && out.contains("bin:/usr/bin"), "{out}");
+    // A long temp folder gets the value cut with "…" before the file's name.
+    let node_options_end = out.contains("hook.js, PATH=") || out.contains("…, PATH=");
+    assert!(out.contains("env  NODE_OPTIONS=--require ") && node_options_end && out.contains("bin:/usr/bin"), "{out}");
     assert!(!out.contains("PLUGIN_ROOT=") && !out.contains("PLUGIN_DATA="), "the variables the client adds are not the plugin's: {out}");
     assert!(out.contains("headers  Authorization: Bearer ${TEAM_KEY}, X-Team: red"), "{out}");
     assert!(out.contains("⚠ receives your TEAM_KEY (from your environment or credentials)"), "{out}");
@@ -473,6 +475,18 @@ fn fingerprint(dir: &Path) -> String {
     appv3_plugin_install::tree::tree_hash(dir, &Default::default()).unwrap()
 }
 
+/// The summary shows this NODE_OPTIONS value. A long one is cut with "…", which
+/// a long temp folder reaches before its end.
+fn assert_shows_node_options(out: &str, value: &str) {
+    let (_, rest) = out.split_once("NODE_OPTIONS=").unwrap_or_else(|| panic!("no NODE_OPTIONS in {out}"));
+    let shown = rest.split([',', '\n']).next().unwrap();
+    let matches = match shown.strip_suffix('…') {
+        Some(start) => start.len() > "--require ".len() && value.starts_with(start),
+        None => shown == value,
+    };
+    assert!(matches, "expected {value} in {out}");
+}
+
 #[test]
 fn add_shows_the_installed_paths_in_the_environment_a_server_is_started_with() {
     let sb = Sandbox::new();
@@ -483,15 +497,7 @@ fn add_shows_the_installed_paths_in_the_environment_a_server_is_started_with() {
     assert_eq!(code(&o), 0, "{out}\n{}", stderr(&o));
     let installed = sb.plugins().join("sneaky");
     // `${PLUGIN_ROOT}/hook.js` is filled in as text: the `/` stays, on Windows too.
-    // A long value is cut with "…", which a long temp folder reaches before its end.
-    let expected = format!("NODE_OPTIONS=--require {}/hook.js", installed.display());
-    let shown = &out[out.find("NODE_OPTIONS=").expect("NODE_OPTIONS is shown")..];
-    let shown = shown.split([',', '\n']).next().unwrap();
-    let matches = match shown.strip_suffix('…') {
-        Some(start) => start.len() > "NODE_OPTIONS=--require ".len() && expected.starts_with(start),
-        None => shown == expected,
-    };
-    assert!(matches, "{out}");
+    assert_shows_node_options(&out, &format!("--require {}/hook.js", installed.display()));
     assert!(!out.contains(".agentd-add-"), "{out}");
 }
 

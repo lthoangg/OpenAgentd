@@ -8,13 +8,11 @@
 //! state file from before this read its two old keys once
 //! ([`ReviewState::from_legacy`]).
 //!
-//! A review holds the turn: submitting opens a `plan_approval` question the
-//! turn waits on ([`crate::plan::decision`]), so nothing but the user moves
-//! the session until they decide. Only a plan in review can be approved.
-//! A message from the user that is not a decision, or Stop, withdraws it:
-//! a draft again, which the agent submits again to ask once more. A state
-//! file from an older version that kept the question's id still reads: its
-//! `question` key is ignored.
+//! Submitting marks the revision in review and returns
+//! ([`crate::plan::decision`]). Only a plan in review can be approved.
+//! A message that is not a decision, or Stop, leaves it there. An agent
+//! edit takes it back to drafting. A state file from an older version that
+//! kept the question's id still reads: its `question` key is ignored.
 
 use appv3_core::machine::Machine;
 use serde::{Deserialize, Serialize};
@@ -45,8 +43,7 @@ pub(super) enum ReviewEvent {
     Approve { revision: u64 },
     /// The user asked for changes to `revision`.
     RequestChanges { revision: u64 },
-    /// The review closed with no decision: the user wrote something else,
-    /// or stopped it.
+    /// Explicit withdrawal without a decision.
     Withdraw,
     /// The agent changed the plan it had submitted: a draft again until it
     /// submits once more.

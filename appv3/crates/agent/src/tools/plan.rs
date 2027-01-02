@@ -1,22 +1,23 @@
-//! `plan` — the lead's session plan and its review gate.
+//! `plan` — the lead's session plan and its review.
 //!
 //! `action` writes the plan file ([`crate::plan`]): `write` and `edit`
 //! revise the current plan, `new` closes it (its file stays) and starts a
 //! fresh one for different work;
 //! `submit: true` then marks the revision in review, tells the user, and
-//! holds the turn once the step's other calls finish, like `ask_human`:
-//! the call's result is the user's decision ([`crate::plan::decision`]),
-//! and nothing else starts a turn meanwhile. A failed save submits nothing.
+//! returns ([`crate::plan::submitted_text`]). The turn replies. A failed
+//! save submits nothing.
 
 use super::{invalid_args, lax_bool};
 use crate::plan::{self, PlanChange, PlanEdit, PlanTarget};
 use appv3_db::DbPool;
-use appv3_tools::{paths, Suspension, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
+use appv3_tools::{paths, Tool, ToolContext, ToolError, ToolOutput, ToolResult};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use std::path::Path;
 
 pub const PLAN_TOOL: &str = "plan";
+/// This run already sent Plan ready. A second banner would replace it.
+pub(crate) const PLAN_NOTIFIED_META: &str = "plan_notified";
 /// Turn metadata: tool call id → why that call's `submit` is held back. The
 /// agent loop sets it for the submissions it does not open (another call in
 /// the response asks or submits); the call still saves its change.
@@ -215,7 +216,9 @@ impl Tool for PlanTool {
         if let Some(reason) = self.agent_only_submit(ctx, &dir).await {
             return Ok(ToolOutput::text(saved.map_or(reason.clone(), |s| format!("{reason}\n{s}"))));
         }
-        self.submit_for_review(ctx, &dir, call.summary.as_deref(), saved.as_deref()).await
+        let result = self.submit_for_review(&dir, call.summary.as_deref(), saved.as_deref()).await?;
+        ctx.metadata.lock().unwrap().insert(PLAN_NOTIFIED_META.into(), Value::Bool(true));
+        Ok(result)
     }
 }
 
@@ -234,25 +237,22 @@ impl PlanTool {
         Some(agent_only_submit_text(sender.as_ref(), &path))
     }
 
-    /// Put the plan up for review and hold the turn on it: a
-    /// [`plan::PLAN_APPROVAL_KIND`] question, closed by the user's decision
-    /// (`plan::decision`), whose text becomes this call's result. The user
-    /// is told now ("Plan ready").
+    /// Put the plan up for review and return. The user is told now
+    /// ("Plan ready"). The call does not wait: the revision stays in review
+    /// while the turn replies.
     /// `saved`: what the call's change reported, which leads the result.
-    async fn submit_for_review(&self, ctx: &ToolContext, dir: &Path, summary: Option<&str>, saved: Option<&str>) -> ToolResult {
+    async fn submit_for_review(&self, dir: &Path, summary: Option<&str>, saved: Option<&str>) -> ToolResult {
         let doc = reviewable(dir)?;
-        if ctx.tool_call_id.is_empty() {
-            return Err(ToolError::Execution("The plan could not be put up for review (no tool call id).".into()));
-        }
-        let payload = json!({"kind": plan::PLAN_APPROVAL_KIND, "plan_revision": doc.revision, "summary": summary, "saved": saved});
-        let row = appv3_db::create_pending_question_with(&self.pool, &self.session_id, &ctx.tool_call_id, PLAN_TOOL, &payload).await.map_err(ToolError::exec)?;
         plan::submit(dir, doc.revision);
-        let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(&self.session_id));
-        let qid = appv3_db::codec::api_uuid(&row.id);
         let body = summary.map(String::from).or_else(|| plan::title(&doc.content)).unwrap_or_else(|| format!("Review plan revision {}", doc.revision));
-        super::publish_input_needed(&self.pool, &self.session_id, &qid, "Plan ready", super::Ask::Plan, |_| body).await;
-        tracing::info!("plan_submitted session_id={} revision={} question_id={}", self.session_id, doc.revision, qid);
-        Err(ToolError::Suspended(Suspension::Question { question_id: qid, session_id: sid }))
+        super::publish_input_needed(&self.pool, &self.session_id, None, "Plan ready", super::Ask::Plan, |_| body).await;
+        tracing::info!("plan_submitted session_id={} revision={}", self.session_id, doc.revision);
+        let sentence = plan::submitted_text(doc.revision);
+        let text = match saved.filter(|s| !s.is_empty()) {
+            Some(saved) => format!("{saved}\n{sentence}"),
+            None => sentence,
+        };
+        Ok(ToolOutput::text(text))
     }
 }
 

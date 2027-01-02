@@ -127,10 +127,6 @@ async fn answer(State(st): State<AppState>, AxPath((sid_raw, qid_raw)): AxPath<(
     if row.kind().as_deref() == Some(appv3_agent::confirm::CONFIRM_KIND) {
         return answer_confirm_change(&st.pool, &sid, &qid, &row, &answers).await;
     }
-    // A plan's review has no card to answer: Approve or a message decides it.
-    if appv3_agent::plan::decision::is_plan_question(&row) {
-        return Err(ApiError::conflict("Approve the plan from its review, or send a message."));
-    }
     validate_answers(&row.questions(), &answers, MAX_ANSWER_CHARS)?;
     let av = json!(answers);
     if appv3_agent::question::answer_by_id(&st.pool, &qid, &av).await?.is_none() {

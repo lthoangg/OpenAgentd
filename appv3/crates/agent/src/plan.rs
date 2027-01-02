@@ -13,13 +13,13 @@
 //! next turn ([`announce_user_edits`]). Compaction restates the plan through
 //! [`carry_note`], because the messages that wrote it do not survive it.
 //!
-//! Review holds the turn: `plan` with `submit: true` marks the revision in
-//! review and opens a [`PLAN_APPROVAL_KIND`] question the turn waits on, so
-//! no report or scheduled run moves the session until the user approves,
-//! comments, writes something else, or stops it ([`decision`]). Every change
-//! of the review state is announced as `session_plan` on the global stream,
-//! and a plan in review makes its session read as `needs_input`
-//! ([`sessions_in_review`]).
+//! `plan` with `submit: true` marks the revision in review and returns
+//! ([`submitted_text`]). The turn replies, and a later message, Stop, a
+//! scheduled run or a report leaves the plan in review. Approve, comments
+//! and an agent edit move it ([`decision`]). Every change of the review
+//! state is announced as `session_plan` on the global stream, and a plan
+//! in review makes its session read as `needs_input` when nothing is
+//! running ([`sessions_in_review`]).
 
 pub mod decision;
 mod review;
@@ -49,10 +49,11 @@ pub const WORKSPACE_PLANS_DIR: &str = ".agents/plans";
 const PLANS_GITIGNORE: &str = "*\n";
 pub const PLAN_MAX_CHARS: usize = 100_000;
 
-/// `pending_questions.payload.kind` of the question a submitted plan holds
-/// its turn on. It carries no `questions`, so clients draw no card for it:
-/// the plan's own review state shows Approve.
-pub const PLAN_APPROVAL_KIND: &str = "plan_approval";
+/// What `plan` with `submit: true` returns. The revision stays in review;
+/// the human's decision arrives later as a message.
+pub fn submitted_text(revision: u64) -> String {
+    format!("Submitted plan revision {revision} for review. It stays ready to review while you reply. Do not implement it until the human approves; their decision arrives as a later message.")
+}
 
 /// `extra` key marking the compaction note that restates the plan.
 pub const SESSION_PLAN_KEY: &str = "session_plan";
@@ -583,8 +584,7 @@ pub fn mark_changes_requested(dir: &Path, revision: u64) {
     review_event(dir, ReviewEvent::RequestChanges { revision });
 }
 
-/// Record that the review closed with no decision (a message that is not
-/// one, or Stop). A plan already sent back with comments stays so.
+/// Explicitly withdraw the review. Neither Stop nor a chat message does this.
 pub fn withdraw(dir: &Path) {
     review_event(dir, ReviewEvent::Withdraw);
 }

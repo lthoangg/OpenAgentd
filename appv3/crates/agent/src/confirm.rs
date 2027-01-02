@@ -111,7 +111,7 @@ pub async fn ask(ctx: &ToolContext, pool: Option<&DbPool>, tool_name: &str, prop
     let qid = db::codec::api_uuid(&row.id);
     crate::store().push_event(&sid, &crate::events::question_asked(&row), false);
     let headline = proposal.question.clone();
-    crate::tools::publish_input_needed(&pool, &session_id, &qid, "Confirm change", crate::tools::Ask::Open, |_| headline).await;
+    crate::tools::publish_input_needed(&pool, &session_id, Some(&qid), "Confirm change", crate::tools::Ask::Open, |_| headline).await;
     tracing::info!("confirm_change_opened session_id={} question_id={} type={}", sid, qid, proposal.change["type"].as_str().unwrap_or(""));
     Err(ToolError::Suspended(Suspension::Question { question_id: qid, session_id: sid }))
 }

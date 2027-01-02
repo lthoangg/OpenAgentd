@@ -32,7 +32,7 @@ mod lock;
 use lock::{hold_shared, migration_lock, wait_for_sole_use};
 
 /// Alembic head revision this build is schema-compatible with.
-pub const ALEMBIC_HEAD: &str = "00000046";
+pub const ALEMBIC_HEAD: &str = "00000047";
 
 /// `(revision, statements)` in upgrade order.
 ///
@@ -143,7 +143,10 @@ pub const ALEMBIC_HEAD: &str = "00000046";
 ///   models number their calls per conversation, so the same id comes back
 ///   in another session, or later in the same one. SQLite drops a table
 ///   constraint only by rebuilding the table.
-pub const MIGRATIONS: [(&str, &str); 25] = [
+/// - 00000047: a `plan_approval` question an older build held the turn on
+///   expires. Its call returns the submit sentence and the plan stays in
+///   review; the review file is not in the database.
+pub const MIGRATIONS: [(&str, &str); 26] = [
     ("00000022", include_str!("../resources/migrations/00000022.sql")),
     ("00000023", include_str!("../resources/migrations/00000023.sql")),
     ("00000024", include_str!("../resources/migrations/00000024.sql")),
@@ -169,6 +172,7 @@ pub const MIGRATIONS: [(&str, &str); 25] = [
     ("00000044", include_str!("../resources/migrations/00000044.sql")),
     ("00000045", include_str!("../resources/migrations/00000045.sql")),
     ("00000046", include_str!("../resources/migrations/00000046.sql")),
+    ("00000047", include_str!("../resources/migrations/00000047.sql")),
 ];
 
 /// The values each status column may hold (00000034). The machines that
@@ -914,13 +918,76 @@ CREATE TRIGGER ck_inflight_turns_status_update BEFORE UPDATE OF status ON inflig
 
         let q: Vec<(String, String, Option<String>)> = sqlx::query_as("SELECT id, status, answered_at FROM pending_questions ORDER BY id").fetch_all(&mut conn).await.unwrap();
         assert_eq!((q[0].1.as_str(), q[0].2.as_ref().map(String::len)), ("expired", Some(26)), "{q:?}");
-        assert_eq!((q[1].1.as_str(), q[1].2.as_deref()), ("pending", None), "{q:?}");
+        // 00000047 then releases the plan_approval row this revision left pending.
+        assert_eq!((q[1].1.as_str(), q[1].2.as_ref().map(String::len)), ("expired", Some(26)), "{q:?}");
         let m: Vec<(String, String, String)> = sqlx::query_as("SELECT id, content, extra FROM session_messages ORDER BY id").fetch_all(&mut conn).await.unwrap();
         assert!(m[0].1.starts_with("This plan review was closed by an update.") && !m[0].2.contains("pending_question") && m[0].2.contains("keep"), "{m:?}");
-        assert_eq!(m[1].1, "waiting");
+        assert_eq!(m[1].1, "Submitted plan revision 2 for review. It stays ready to review while you reply. Do not implement it until the human approves; their decision arrives as a later message.");
+        assert!(!m[1].2.contains("pending_question") && m[1].2.contains("keep"), "{m:?}");
         let revs: Vec<(String, i64)> = sqlx::query_as("SELECT id, history_revision FROM chat_sessions ORDER BY id").fetch_all(&mut conn).await.unwrap();
-        assert_eq!(revs, [("a".to_string(), 1), ("b".to_string(), 0)]);
+        assert_eq!(revs, [("a".to_string(), 1), ("b".to_string(), 1)]);
         assert!(!column_names(&mut conn, "chat_sessions").await.unwrap().iter().any(|c| c == "interaction_mode"));
+    }
+
+    /// 00000047 releases an open plan_approval question: the tool row becomes
+    /// the submit sentence (a saved report leads), the question expires, and
+    /// a plain question plus an already-answered plan question stay.
+    #[tokio::test]
+    async fn open_plan_approval_questions_release_the_turn() {
+        let mut conn = SqliteConnection::connect("sqlite::memory:").await.unwrap();
+        for (rev, sql) in MIGRATIONS.iter().take_while(|(r, _)| *r <= "00000046") {
+            apply(&mut conn, rev, sql).await.unwrap();
+        }
+        let now = "2026-01-01 00:00:00.000000";
+        for s in ["a", "b", "c"] {
+            exec(&mut conn, &format!("INSERT INTO chat_sessions (id, created_at, updated_at, workspace) VALUES ('{s}', '{now}', '{now}', '/w')")).await.unwrap();
+        }
+        let sentence = "Submitted plan revision 4 for review. It stays ready to review while you reply. Do not implement it until the human approves; their decision arrives as a later message.";
+        let rows = [
+            ("q1", "a", "c1", r#"{"kind": "plan_approval", "plan_revision": 4, "saved": "Plan saved as revision 4 (2 lines) at p.md."}"#, "pending"),
+            ("q2", "b", "c2", r#"{"kind": "plan_approval", "plan_revision": 1}"#, "answered"),
+            ("q3", "c", "c3", r#"{"questions": []}"#, "pending"),
+        ];
+        for (id, sid, call, payload, status) in rows {
+            exec(
+                &mut conn,
+                &format!("INSERT INTO pending_questions (id, session_id, tool_call_id, payload, status, created_at) VALUES ('{id}', '{sid}', '{call}', '{payload}', '{status}', '{now}')"),
+            )
+            .await
+            .unwrap();
+            exec(
+                &mut conn,
+                &format!("INSERT INTO session_messages (id, session_id, role, content, tool_call_id, created_at, extra) VALUES ('m{id}', '{sid}', 'tool', 'waiting', '{call}', '{now}', '{{\"pending_question\": true, \"keep\": 1}}')"),
+            )
+            .await
+            .unwrap();
+        }
+        // IDs can repeat. An interrupted answer may even leave an older placeholder flagged.
+        exec(&mut conn, "UPDATE session_messages SET seq = 3 WHERE id = 'mq1'").await.unwrap();
+        exec(
+            &mut conn,
+            &format!(
+                "INSERT INTO session_messages (id, session_id, role, content, tool_call_id, created_at, seq, extra) VALUES
+                ('older', 'a', 'tool', 'done', 'c1', '{now}', 1, '{{}}'),
+                ('stale', 'a', 'tool', 'waiting', 'c1', '{now}', 2, '{{\"pending_question\": true}}')"
+            ),
+        )
+        .await
+        .unwrap();
+        assert_eq!(upgrade(&mut conn).await.unwrap(), SchemaState::Upgraded("00000046".into()));
+        let q: Vec<(String, String)> = sqlx::query_as("SELECT id, status FROM pending_questions ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        assert_eq!(q, [("q1".into(), "expired".into()), ("q2".into(), "answered".into()), ("q3".into(), "pending".into())]);
+        let m: Vec<(String, String, String)> = sqlx::query_as("SELECT id, content, extra FROM session_messages ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        assert_eq!(m[3].1, "done");
+        assert_eq!(m[4].1, "waiting");
+        assert_eq!(m[0].1, format!("Plan saved as revision 4 (2 lines) at p.md.\n{sentence}"));
+        assert!(!m[0].2.contains("pending_question") && m[0].2.contains("keep"), "{}", m[0].2);
+        assert_eq!(m[1].1, "waiting");
+        assert!(m[1].2.contains("pending_question"), "{}", m[1].2);
+        assert_eq!(m[2].1, "waiting");
+        assert!(m[2].2.contains("pending_question"), "{}", m[2].2);
+        let revs: Vec<(String, i64)> = sqlx::query_as("SELECT id, history_revision FROM chat_sessions ORDER BY id").fetch_all(&mut conn).await.unwrap();
+        assert_eq!(revs, [("a".into(), 1), ("b".into(), 0), ("c".into(), 0)]);
     }
 
     /// 00000046 rebuilds the questions table: every row stays, and an id used

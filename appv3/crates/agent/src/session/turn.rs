@@ -223,6 +223,7 @@ impl AgentSession {
                 Err(AgentError::Cancelled)
             }
         };
+        let plan_notified = matches!(outcome, Ok(true));
         if let Err(e) = outcome {
             if !matches!(e, AgentError::Cancelled) {
                 if e.is_logged_as_warning() {
@@ -313,8 +314,9 @@ impl AgentSession {
             (false, true) => TurnOutcome::Stopped,
             (false, false) => TurnOutcome::Completed,
         };
-        // A background compaction was not asked for, so it never notifies.
-        let notify = work.should_notify();
+        // Don't replace this turn's Plan ready action with Done. Later
+        // turns still notify, even while the plan is in review.
+        let notify = work.should_notify() && !plan_notified;
         let mut completed = false;
         // Account a goal turn and queue the goal's next one before queued
         // messages start, so the continuation runs as the next turn.
@@ -337,21 +339,13 @@ impl AgentSession {
             TurnExit::Question(q) => {
                 self.record_end(tracks_in_flight, &marked_sid, outcome).await;
                 let row = db::get_question(&self.pool, q).await.ok().flatten();
-                if row.as_ref().is_some_and(crate::plan::decision::is_plan_question) {
-                    // A plan's review holds the session (nothing but the user
-                    // moves it) yet ends the turn for clients: the plan waits
-                    // as "Needs you", told at submit, and Approve or a message
-                    // starts the next turn.
-                    self.close_turn(&sid, outcome, false, false, goal_id.as_deref(), &opts.run_id).await;
-                } else {
-                    // A plain question expires when nobody answers in time.
-                    if let Some(row) = &row {
-                        self.arm_question_expiry(row);
-                    }
-                    let mut e = Map::new();
-                    e.insert("question_id".into(), json!(q));
-                    self.emit_status(Some(e));
+                // A plain question expires when nobody answers in time.
+                if let Some(row) = &row {
+                    self.arm_question_expiry(row);
                 }
+                let mut e = Map::new();
+                e.insert("question_id".into(), json!(q));
+                self.emit_status(Some(e));
             }
             TurnExit::Ready => {
                 // A Stop landing meanwhile refuses the claim: the turn ends.
@@ -424,7 +418,8 @@ impl AgentSession {
         }
     }
 
-    async fn execute_turn(&self, opts: &TurnOptions) -> Result<(), AgentError> {
+    /// Returns whether this turn sent a Plan ready notification.
+    async fn execute_turn(&self, opts: &TurnOptions) -> Result<bool, AgentError> {
         let sid = self.session_id();
         let workspace = self.workspace();
         let dberr = |e: anyhow::Error| AgentError::Other(e.to_string());
@@ -626,19 +621,20 @@ impl AgentSession {
             )
             .await;
         let cancelled_hard = matches!(result, Err(AgentError::Cancelled));
-        match result {
+        let plan_notified = match result {
             Ok(out) => {
                 self.turn_suspension.lock().unwrap().record(out.question);
+                out.plan_notified
             }
-            Err(AgentError::Cancelled) => {}
+            Err(AgentError::Cancelled) => false,
             Err(e) => return Err(e),
-        }
+        };
         if self.is_cancelled() || cancelled_hard {
             if let Err(e) = db::mark_last_assistant_interrupted(&self.pool, &sid).await {
                 tracing::warn!("mark_interrupted_failed session_id={} error={}", sid, e);
             }
         }
-        Ok(())
+        Ok(plan_notified)
     }
     /// A turn that ends with messages queued goes straight on to them, with
     /// no close: the links it works for are moved here first, so this

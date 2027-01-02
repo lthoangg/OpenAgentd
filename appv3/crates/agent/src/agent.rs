@@ -211,6 +211,8 @@ pub struct RunOutcome {
     pub messages: Vec<ChatMessage>,
     /// The question the run paused on, waiting for the user's answer.
     pub question: Option<String>,
+    /// The run already notified the user that a plan is ready.
+    pub plan_notified: bool,
 }
 
 struct ToolRunResult {
@@ -489,9 +491,9 @@ impl Agent {
         // Before any call runs, so a server killed during one keeps the reply,
         // and a question's own row comes after the assistant row.
         Self::sync(opts.checkpointer, ctx, state).await;
-        // Calls that wait on a person run one at a time: `ask_human`
-        // first, so its card is open while the others work, and the rest
-        // last (a submitting `plan` ends the turn after the step). In a
+        // Calls that ask for input run one at a time: `ask_human` first,
+        // so its card is open while the others work, then confirmations
+        // or a plan submission. Only the submission doesn't pause. In a
         // turn nobody is watching, `ask_human` refuses and a submitting
         // `plan` only saves, so they run with the others.
         let unattended = Unattended::of(&state.metadata.lock().unwrap()).is_some();
@@ -1005,7 +1007,8 @@ impl Agent {
             state.messages.len(),
             total_tokens
         );
-        Ok(RunOutcome { messages: state.messages, question })
+        let plan_notified = state.metadata.lock().unwrap().contains_key(crate::tools::plan::PLAN_NOTIFIED_META);
+        Ok(RunOutcome { messages: state.messages, question, plan_notified })
     }
 }
 

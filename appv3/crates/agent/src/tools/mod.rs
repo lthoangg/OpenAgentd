@@ -26,29 +26,32 @@ pub fn lax_bool(v: &serde_json::Value) -> Option<bool> {
     appv3_tools::args::coerce_bool(v)
 }
 
-/// The desktop notification for a turn that now waits on the user. `title`
+/// The desktop notification for a request for input. `title`
 /// is a short status that gets ` · <workspace>` appended; `body` receives the
 /// session title and its result is clamped to one line.
 ///
 /// `ask` is what a phone may offer as notification actions (`ask` in the
 /// payload, sealed into the phone's letter): a plain question's options, or
 /// a plan to review. Cards (tool approvals, confirm change) offer none.
-pub(crate) async fn publish_input_needed(pool: &DbPool, session_id: &str, question_id: &str, status: &str, ask: Ask, body: impl FnOnce(Option<String>) -> String) {
+pub(crate) async fn publish_input_needed(pool: &DbPool, session_id: &str, question_id: Option<&str>, status: &str, ask: Ask, body: impl FnOnce(Option<String>) -> String) {
     let session = appv3_db::get_session(pool, session_id).await.ok().flatten();
     let session_title = session.as_ref().and_then(|s| s.title.clone());
     let workspace = session.as_ref().map(|s| s.workspace.clone()).filter(|w| !w.is_empty());
     let sid = appv3_db::codec::api_uuid(&appv3_db::codec::db_id(session_id));
     let body = notification::body(&body(session_title)).unwrap_or_default();
+    let notification_id = uuid::Uuid::new_v4().to_string();
     let mut payload = json!({
         "type": "desktop_notification",
-        "notification_id": uuid::Uuid::new_v4().to_string(),
+        "notification_id": notification_id,
         "kind": "input_needed",
         "session_id": sid,
         "title": notification::title(status, workspace.as_deref()),
         "body": body,
         "metadata": {"session_id": sid, "question_id": question_id, "mode": "coding", "workspace": workspace},
     });
-    if let Some(ask) = ask.payload(question_id) {
+    // A plan has no question card to recover. The phone still needs an id
+    // for its Review plan action, but it never posts an answer to it.
+    if let Some(ask) = ask.payload(question_id.unwrap_or(&notification_id)) {
         payload["ask"] = ask;
     }
     broadcaster::publish("desktop_notification", payload);

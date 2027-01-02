@@ -1,5 +1,4 @@
-//! A step whose calls wait on a person: which one the turn pauses on, and
-//! what the others get instead.
+//! When several calls ask for input, only one opens a card or review.
 //!
 //! `ask_human` runs before the step's other calls (so its card is open while
 //! they work) and wins: the answer may change a plan or a change to
@@ -10,8 +9,8 @@
 use super::{submits_plan, SUBMIT_DEFERRED, SUBMIT_MERGED};
 use appv3_providers::ToolCall;
 
-/// The call the turn pauses on. `R` is the outcome of a question that
-/// already opened.
+/// The call that takes priority. Only questions and confirmations pause
+/// the turn. `R` is the outcome of a question that already opened.
 pub(super) enum Pause<R> {
     /// The step's `ask_human` call opened early, with its outcome.
     Asked { primary: ToolCall, outcome: R },
@@ -31,9 +30,8 @@ pub(super) struct PauseStep<R> {
     pub held_reason: &'static str,
 }
 
-/// `pausing`: the step's calls besides `ask_human` that wait on a person
-/// (plan submissions and changes to confirm), in the order written. `None`
-/// when nothing waits.
+/// `pausing`: plan submissions and changes to confirm, in the order written.
+/// `None` when nothing asks for input.
 pub(super) fn plan<R>(asked: Option<(ToolCall, R)>, pausing: Vec<ToolCall>) -> Option<PauseStep<R>> {
     let (mut submits, confirms): (Vec<ToolCall>, Vec<ToolCall>) = pausing.into_iter().partition(submits_plan);
     let mut confirms = confirms.into_iter();

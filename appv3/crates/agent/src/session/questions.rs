@@ -127,42 +127,13 @@ impl AgentSession {
         Ok(())
     }
 
-    /// Close question `q` for `why`; `None` when it was no longer open. A
-    /// plan's question returns why it was not approved to its `plan` call,
-    /// and the plan is withdrawn (`plan::decision`).
+    /// Close question `q` for `why`; `None` when it was no longer open.
     async fn close_question(&self, q: &db::PendingQuestion, why: crate::question::Closed) -> anyhow::Result<Option<db::PendingQuestion>> {
-        use crate::plan::decision;
-        let plan = decision::is_plan_question(q);
-        let content = plan.then(|| decision::close_text(q, why));
-        let closed = crate::question::close_with(&self.pool, &q.id, why, content.as_deref()).await?;
+        let closed = crate::question::close(&self.pool, &q.id, why).await?;
         if closed.is_some() {
             self.cancel_question_expiry(&q.id);
         }
-        if plan && closed.is_some() {
-            decision::withdraw_after(q);
-            tracing::info!("plan_review_withdrawn session_id={} question_id={} why={:?}", q.session_id, q.id, why);
-        }
         Ok(closed)
-    }
-
-    /// Answer `question_id` with `content` as its call's result and leave the
-    /// wait without resuming that turn: the caller starts the next turn
-    /// itself (a plan's approval, whose message starts it).
-    pub(crate) async fn answer_without_resume(&self, question_id: &str, content: &str) {
-        let hold = db::hold_question(question_id).await;
-        match crate::question::answer(&self.pool, &hold, &serde_json::json!([]), Some(content)).await {
-            Ok(Some(_)) => {}
-            Ok(None) => return,
-            Err(e) => {
-                tracing::warn!("question_answer_failed session_id={} question_id={} error={}", self.session_id(), question_id, e);
-                return;
-            }
-        }
-        self.turn_suspension.lock().unwrap().clear_question();
-        if self.try_transition(Transition::DismissQuestion) {
-            self.emit_status(None);
-            self.finish_paused_turn(crate::plugins::TurnCompletedStatus::Stopped).await;
-        }
     }
 
     /// A question the turn paused on was dismissed or superseded: the turn

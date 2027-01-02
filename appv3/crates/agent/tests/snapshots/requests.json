@@ -524,7 +524,7 @@
       "type": "function",
       "function": {
         "name": "plan",
-        "description": "Write, edit, or submit this session's plan: a Markdown file the human reads and comments on in the Plan panel (in project workspaces, under `.agents/plans/`). Submit it with `submit: true`, alone or on the final write or edit: your turn waits there until the human decides, and the call returns the decision (approved: implement it; comments: revise and submit again; any other message: the plan is a draft again, so submit it again before implementing it). Never submit in the same response as a question to the human. For work the current plan does not cover, start a fresh plan with `new`. The human may edit it too; you are shown their changes.",
+        "description": "Write, edit, or submit this session's plan: a Markdown file the human reads and comments on in the Plan panel (in project workspaces, under `.agents/plans/`). Submit it with `submit: true`, alone or on the final write or edit: the call returns at once and the plan stays ready to review, so reply as usual in the same turn. Do not implement it until the human approves; that decision arrives as a later message (approved: implement it; comments: revise the plan and submit it again). A message that is not a decision leaves the plan in review. Never submit in the same response as a question to the human. For work the current plan does not cover, start a fresh plan with `new`. The human may edit it too; you are shown their changes.",
         "parameters": {
           "type": "object",
           "properties": {

@@ -121,7 +121,7 @@ $(SCRIPTS_VENV)/bin/python:
 
 verify-scripts: $(SCRIPTS_VENV)/bin/python ## Test maintainer scripts, installers, and release/workflow contracts
 	$(SCRIPTS_VENV)/bin/python -m pip install -q --disable-pip-version-check pytest pytest-xdist pyyaml pillow
-	$(LOCK) $(SCRIPTS_VENV)/bin/python -m pytest scripts/tests -q -n 4 --ignore=scripts/tests/test_sign_macos_release.py
+	$(LOCK) $(SCRIPTS_VENV)/bin/python -m pytest scripts/tests -q -n $$(( $(JOBS) > 4 ? $(JOBS) : 4 )) --ignore=scripts/tests/test_sign_macos_release.py
 
 # Signs and packs a real app and DMG (about 20 s, macOS only), so it runs
 # when the signing script changes and before a release, not on every verify.

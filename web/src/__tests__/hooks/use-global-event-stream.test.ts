@@ -146,24 +146,38 @@ it('replaces the global stream on a backend switch and ignores old-backend LSP e
   await waitFor(() => expect(lspRequestOf(useLspInstallStore.getState().lspPrompt)).toBeNull())
 })
 
-it('reconciles the active session whenever the global connection opens', async () => {
+it('reconciles the active session when the global connection opens', async () => {
   const client = new QueryClient()
   const loadSession = mock(async () => { useAgentStore.setState({ sessionRun: runOf(true) }) })
   const connectStream = mock(() => new AbortController())
   useAgentStore.setState({ sessionId: 'current', loadSession, connectStream })
   render(createElement(QueryClientProvider, { client }, createElement(GlobalEventStream)))
 
-  globalCallbacks?.onOpen?.()
-
+  // The first open's resync is deferred to the settle timer.
+  const realSetTimeout = globalThis.setTimeout
+  const waits: Array<{ callback: () => void; delay: number }> = []
+  globalThis.setTimeout = ((callback: () => void, delay?: number) => {
+    waits.push({ callback, delay: delay ?? 0 })
+    return waits.length as unknown as ReturnType<typeof setTimeout>
+  }) as unknown as typeof setTimeout
+  try {
+    globalCallbacks?.onOpen?.()
+  } finally {
+    globalThis.setTimeout = realSetTimeout
+  }
+  const wait = waits.find(({ delay }) => delay === GLOBAL_RECONNECT_SETTLE_MS)
+  expect(wait).toBeDefined()
+  wait?.callback()
   await waitFor(() => expect(loadSession).toHaveBeenCalledWith('current', null))
   expect(connectStream).toHaveBeenCalledTimes(1)
 })
 
 /**
- * The first open of the feed refetched every list and the open session at
- * once, because events may have fallen between the first requests and the
- * feed opening. Reopened from a position the server still has, those
- * events are replayed instead, and nothing needs fetching twice.
+ * The first open of the feed owes a resync, because events may have fallen
+ * between the first requests and the feed opening. Reopened from a position
+ * the server still has, those events are replayed instead, and nothing needs
+ * fetching twice; a first open with no saved position defers its resync to
+ * the settle timer, so a cold open does not refetch lists it just fetched.
  */
 describe('the first open of the feed', () => {
   function mount() {
@@ -199,11 +213,27 @@ describe('the first open of the feed', () => {
     expect(refetchedLists()).toBe(true)
   })
 
-  it('refetches at once when the feed had no position to resume from', async () => {
-    const { loadSession, refetchedLists } = mount()
-    globalCallbacks?.onOpen?.({ since: null })
-    await waitFor(() => expect(loadSession).toHaveBeenCalledWith('current', null))
-    expect(refetchedLists()).toBe(true)
+  it('defers the resync to the settle timer when the feed had no position', async () => {
+    const realSetTimeout = globalThis.setTimeout
+    const waits: Array<{ callback: () => void; delay: number }> = []
+    globalThis.setTimeout = ((callback: () => void, delay?: number) => {
+      waits.push({ callback, delay: delay ?? 0 })
+      return waits.length as unknown as ReturnType<typeof setTimeout>
+    }) as unknown as typeof setTimeout
+    let mounted: ReturnType<typeof mount>
+    try {
+      mounted = mount()
+      globalCallbacks?.onOpen?.({ since: null })
+    } finally {
+      globalThis.setTimeout = realSetTimeout
+    }
+    expect(mounted.refetchedLists()).toBe(false)
+    expect(mounted.loadSession).not.toHaveBeenCalled()
+    const wait = waits.find(({ delay }) => delay === GLOBAL_RECONNECT_SETTLE_MS)
+    expect(wait).toBeDefined()
+    wait?.callback()
+    expect(mounted.refetchedLists()).toBe(true)
+    await waitFor(() => expect(mounted.loadSession).toHaveBeenCalledTimes(1))
   })
 
   it('refetches when the server never says where the feed resumed', async () => {
@@ -402,6 +432,9 @@ describe('a flapping global connection', () => {
   it('resyncs after a reconnect only once the connection stays up', () => {
     const loadSession = mountWithSession()
     ;(globalCallbacks as Callbacks).onOpen?.()
+    // The first open's resync waits for the settle timer.
+    expect(loadSession).toHaveBeenCalledTimes(0)
+    runLongestTimer()
     expect(loadSession).toHaveBeenCalledTimes(1)
 
     // Drops, reconnects, and drops again before settling: no resync.

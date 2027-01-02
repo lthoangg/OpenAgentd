@@ -697,7 +697,18 @@ function useGlobalEventStream(): void {
               }, GLOBAL_RECONNECT_SETTLE_MS)
               return
             }
-            resync(generation)
+            // A cold open with no saved cursor still owes a resync: events
+            // published between the page's first requests and the feed
+            // opening reached neither. But the lists it would refetch were
+            // fetched milliseconds ago and the gap window is usually empty,
+            // so take the same settle path as a later open: one deferred
+            // refresh instead of a full one inside every cold open. An event
+            // landing inside the window patches rows like any other until it.
+            settleTimer = setTimeout(() => {
+              settleTimer = null
+              if (disposed || generation !== connectionGeneration || globalFeed.kind !== 'open') return
+              resync(generation)
+            }, GLOBAL_RECONNECT_SETTLE_MS)
             return
           }
           settleTimer = setTimeout(() => {

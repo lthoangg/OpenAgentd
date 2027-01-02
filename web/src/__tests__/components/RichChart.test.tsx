@@ -69,6 +69,14 @@ describe('Chart', () => {
     expect(container.querySelector('path')).toBeNull()
   })
 
+  it('names every point and draws a round scale from zero', () => {
+    const { container } = render(<Chart data={week} />)
+    for (const label of week.labels) expect(screen.getByRole('button', { name: new RegExp(`^${label},`) })).toHaveTextContent(label)
+    // The scale is for the eye: each point says its own value.
+    const scale = new Set([...container.querySelectorAll('[aria-hidden="true"] > div > span')].map((node) => node.textContent))
+    expect([...scale]).toEqual(['0', '5', '10', '15'])
+  })
+
   it('keeps a constant series as a line', () => {
     const flat = structuredClone(week)
     flat.series = [{ name: 'Flat', values: [4, 4, 4, 4] }]
@@ -101,6 +109,8 @@ describe('Chart', () => {
     expect(container.querySelectorAll('[data-zero]').length).toBe(bars.labels.length)
     expect(screen.getByText(bars.labels[3])).toBeInTheDocument()
     expect(screen.getByText('-10')).toBeInTheDocument()
+    // The zero line splits every row alike: 10 down, 10 up.
+    expect(new Set([...container.querySelectorAll<HTMLElement>('[data-zero]')].map((node) => node.style.gridTemplateColumns))).toEqual(new Set(['10fr 10fr']))
     expect(screen.getByText('Missing')).toBeInTheDocument()
   })
 

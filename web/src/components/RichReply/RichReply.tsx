@@ -17,8 +17,8 @@ export function RichReply({ source }: { source: string }) {
   if (!parsed) return <ReplySource source={source} />
   if (parsed.kind === 'sources') {
     return (
-      <section className="my-3 max-w-full">
-        <h3>{parsed.title}</h3>
+      <section className="my-6 max-w-full">
+        <h3 className="mb-2">{parsed.title}</h3>
         <Sources sources={parsed.sources} />
       </section>
     )

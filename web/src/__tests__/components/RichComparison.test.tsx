@@ -91,6 +91,19 @@ describe('Comparison', () => {
     expect(screen.queryByRole('link', { name: 'VoiceInk FAQ' })).toBeNull()
   })
 
+  it('goes back to the list, and folds the sources until asked', () => {
+    renderList()
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByRole('button', { name: 'List' }))
+    expect(screen.queryByRole('table')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Compare' })).toBeEnabled()
+    const fold = screen.getByRole('button', { name: '3 sources' })
+    const links = screen.getAllByRole('link').length
+    fireEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByRole('link')).toHaveLength(links + 3)
+  })
+
   it('drops a comparison when the filter hides one of its columns', () => {
     renderList()
     fireEvent.click(screen.getByRole('button', { name: 'Compare' }))

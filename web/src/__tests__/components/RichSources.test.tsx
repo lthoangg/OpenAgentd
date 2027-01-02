@@ -164,7 +164,7 @@ describe('Sources', () => {
   it('shows the excerpt when the agent supplied one and nothing when it did not', () => {
     render(<Sources sources={entries} />)
     expect(screen.getByText('A free, open source speech-to-text application.')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'VoiceInk pricing' }).closest('details')?.querySelector('blockquote')).toBeNull()
+    expect(screen.getByRole('link', { name: 'VoiceInk pricing' }).closest('details')).toBeNull()
     // The second entry has no excerpt: exactly one blockquote is rendered.
     expect(document.querySelectorAll('blockquote')).toHaveLength(1)
   })

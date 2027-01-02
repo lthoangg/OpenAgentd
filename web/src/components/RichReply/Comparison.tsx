@@ -1,28 +1,29 @@
 /** One shortlist: filter it, open a reason, or compare two of the rows that match. */
 import { useId, useState } from 'react'
 import type { CompareReply, Fact } from './parse'
-import { SourceAnchor } from './Sources'
+import { ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { CHEVRON, LIST, LIST_ITEM, ROW, SourceAnchor, SourcesFold } from './Sources'
 
-const CONTROL = 'inline-flex items-center rounded-full px-2 text-xs min-h-8 max-md:min-h-11 text-(--color-text-muted) aria-pressed:bg-(--bg-key) aria-pressed:text-(--color-text) disabled:opacity-60'
+const FILTER = 'inline-flex h-8 items-center rounded-full px-3 text-xs text-(--color-text-muted) transition-colors duration-(--motion-instant) hover:text-(--color-text) aria-pressed:bg-(--bg-key) aria-pressed:text-(--color-text) phone:h-(--phone-row)'
 
 function visibleIndexes(data: CompareReply, filter: number): number[] {
   return data.items.flatMap((item, index) => (filter === 0 || item.matches.includes(filter) ? [index] : []))
 }
 
 function FactValue({ fact, sources }: { fact: Fact | null; sources: CompareReply['sources'] }) {
-  if (!fact) return <span>Unknown</span>
+  if (!fact) return <span className="text-(--color-text-muted)">Unknown</span>
   return (
     <span className="inline-flex flex-wrap items-baseline gap-x-2">
       <bdi>{fact.text}</bdi>
       {fact.refs?.map((ref) => {
         const source = sources[ref - 1]
         if (!source) return null
-        let host = ''
-        try { host = new URL(source.url).hostname } catch { host = '' }
+        // The site is enough beside the fact; its title is the link's name.
         return (
-          <SourceAnchor key={ref} url={source.url}>
-            <bdi>{source.title}</bdi>
-            {host && <span aria-hidden="true"> · {host}</span>}
+          <SourceAnchor key={ref} url={source.url} className="text-meta text-(--color-text-muted)!">
+            <span className="sr-only">{source.title}</span>
+            <span aria-hidden="true" title={source.title}>{new URL(source.url).hostname}</span>
           </SourceAnchor>
         )
       })}
@@ -51,38 +52,38 @@ export function Comparison({ data }: { data: CompareReply }) {
   }
 
   return (
-    <section className="my-3 max-w-full">
+    <section className="my-6 max-w-full">
       <h3>{data.title}</h3>
-      <div className="mb-2 flex flex-wrap items-center gap-1">
+      <div className="mt-2 mb-2 flex flex-wrap items-center gap-2">
         {data.filters.length > 0 && (
-          <div role="group" aria-label={`${data.title} filters`} className="flex flex-wrap gap-1">
-            <button type="button" className={CONTROL} aria-pressed={filter === 0} onClick={() => setFilter(0)}>All</button>
+          <div role="group" aria-label={`${data.title} filters`} className="flex flex-wrap">
+            <button type="button" className={FILTER} aria-pressed={filter === 0} onClick={() => setFilter(0)}>All</button>
             {data.filters.map((label, index) => (
-              <button key={label} type="button" className={CONTROL} aria-pressed={filter === index + 1} onClick={() => setFilter(index + 1)}>{label}</button>
+              <button key={label} type="button" className={FILTER} aria-pressed={filter === index + 1} onClick={() => setFilter(index + 1)}>{label}</button>
             ))}
           </div>
         )}
-        <button type="button" className={CONTROL} aria-pressed={showCompare} disabled={visible.length < 2} aria-describedby={reason ? reasonId : undefined}
+        <Button type="button" variant="secondary" className="ml-auto" disabled={visible.length < 2} aria-describedby={reason ? reasonId : undefined}
           onClick={() => {
             if (showCompare) { setComparing(false); return }
             if (visible.length < 2) return
             setPair([visible[0], visible[1]])
             setComparing(true)
           }}>
-          Compare
-        </button>
+          {showCompare ? 'List' : 'Compare'}
+        </Button>
       </div>
-      <p role="status" className="text-xs text-(--color-text-muted)">
+      <p role="status" className="sr-only">
         {visible.length === data.items.length ? `${data.items.length} options` : `${visible.length} of ${data.items.length} match`}
       </p>
-      {reason && <p id={reasonId} className="text-xs text-(--color-text-muted)">{reason}</p>}
+      {reason && <p id={reasonId} className="mb-2 text-xs text-(--color-text-muted)">{reason}</p>}
       {showCompare && pair ? (
         <div className="oa-table-wrap">
-          <table>
+          <table className="table-fixed">
             <caption className="sr-only">{data.title}</caption>
             <thead>
               <tr>
-                <th scope="col">Field</th>
+                <th scope="col" className="w-[24%]"><span className="sr-only">Field</span></th>
                 {[0, 1].map((side) => {
                   const index = pair[side]
                   const other = pair[side === 0 ? 1 : 0]
@@ -90,13 +91,13 @@ export function Comparison({ data }: { data: CompareReply }) {
                     <th key={side} scope="col">
                       {visible.length > 2 ? (
                         <select aria-label={side === 0 ? 'First option' : 'Second option'}
-                          className={"max-w-full bg-transparent text-sm max-md:min-h-11" /* ui-lint-ignore small-input-font: index.css sets select to 16px on a coarse iOS pointer, and the unset 16px type step builds nothing */}
+                          className={"-ml-1 w-full truncate bg-transparent text-sm font-semibold text-(--color-text) phone:min-h-(--phone-row)" /* ui-lint-ignore small-input-font: index.css sets select to 16px on a coarse iOS pointer, and the unset 16px type step builds nothing */}
                           value={index} onChange={(event) => choose(side as 0 | 1, Number(event.target.value))}>
                           {visible.map((option) => (
                             <option key={option} value={option} disabled={option === other}>{data.items[option].name}</option>
                           ))}
                         </select>
-                      ) : <bdi>{data.items[index].name}</bdi>}
+                      ) : <bdi className="text-sm font-semibold text-(--color-text)">{data.items[index].name}</bdi>}
                     </th>
                   )
                 })}
@@ -114,19 +115,24 @@ export function Comparison({ data }: { data: CompareReply }) {
           </table>
         </div>
       ) : (
-        <ul className="m-0 list-none border-t border-(--color-border-subtle) p-0">
+        <ul className={LIST}>
           {visible.map((index) => {
             const item = data.items[index]
             return (
-              <li key={item.name} className="border-b border-(--color-border-subtle)">
-                <details>
-                  <summary className="flex min-h-8 cursor-pointer flex-col justify-center py-1 max-md:min-h-11">
-                    <bdi className="text-sm">{item.name}</bdi>
-                    <span className="text-xs text-(--color-text-muted)">{item.reason}</span>
+              <li key={item.name} className={LIST_ITEM}>
+                <details className="group">
+                  <summary className={ROW}>
+                    <span className="min-w-0 flex-1">
+                      <bdi className="block text-sm font-semibold">{item.name}</bdi>
+                      <span className="block text-xs text-(--color-text-muted)">{item.reason}</span>
+                    </span>
+                    {/* The first field is the one that decides, so it shows before the row opens. */}
+                    {item.facts[0] && <bdi className="max-w-[38%] text-right text-xs group-open:hidden">{item.facts[0].text}</bdi>}
+                    <ChevronRight size={12} aria-hidden="true" className={`${CHEVRON} group-open:rotate-90`} />
                   </summary>
-                  <dl className="pb-2">
+                  <dl className="pb-3">
                     {data.fields.map((field, fieldIndex) => (
-                      <div key={field} className="grid grid-cols-[minmax(0,34%)_minmax(0,1fr)] gap-2 py-1 text-sm">
+                      <div key={field} className="grid grid-cols-[minmax(0,24%)_minmax(0,1fr)] items-baseline gap-3 py-1 text-sm">
                         <dt className="text-xs text-(--color-text-muted)">{field}</dt>
                         <dd className="m-0 [overflow-wrap:anywhere]"><FactValue fact={item.facts[fieldIndex]} sources={data.sources} /></dd>
                       </div>
@@ -138,6 +144,7 @@ export function Comparison({ data }: { data: CompareReply }) {
           })}
         </ul>
       )}
+      <SourcesFold sources={data.sources} />
     </section>
   )
 }

@@ -72,7 +72,7 @@ export default async function interactiveReplies({ page, expect, step, phone, ne
   })
 
   await step("a source expands locally and names its real host", async () => {
-    await transcript.getByText("1. Handy notes").click()
+    await transcript.locator("summary", { hasText: "Handy notes" }).click()
     await expect(transcript.locator("blockquote", { hasText: "Runs on this computer." })).toBeVisible()
     const link = transcript.getByRole("link", { name: "Handy notes", exact: true })
     await expect(link).toHaveAttribute("href", "https://handy.example/docs")
@@ -107,7 +107,7 @@ export default async function interactiveReplies({ page, expect, step, phone, ne
 
   await step("a chart point and the table agree, by touch and by arrow", async () => {
     const mon = trend.getByRole("button", { name: "Mon, Food 1 USD, Transit 2 USD" })
-    await mon.focus()
+    await mon.click()
     await expect(trend.getByRole("status")).toHaveText("Mon: Food 1 USD, Transit 2 USD")
     await mon.press("ArrowRight")
     await expect(trend.getByRole("status")).toHaveText("Tue: Food missing, Transit 2 USD")

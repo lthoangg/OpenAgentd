@@ -51,22 +51,24 @@ function formatWindowDuration(minutes?: number | null): string {
 
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve']
 
+const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
 /** The name already says how long the window is ("Five Hour", "5-hour", "Weekly"). */
 function nameCarriesDuration(name: string, minutes?: number | null): boolean {
   if (typeof minutes !== 'number' || minutes <= 0) return false
-  const flat = name.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const nameFlat = flat(name)
   const says = (n: number, units: string) => {
     const words = NUMBER_WORDS[n] ? `|${NUMBER_WORDS[n]}` : ''
-    return new RegExp(`(^|[^0-9])(${n}${words})(${units})`).test(flat)
+    return new RegExp(`(^|[^0-9])(${n}${words})(${units})`).test(nameFlat)
   }
   if (minutes < 60) return says(minutes, 'm|min|mins|minute|minutes')
   if (minutes < 60 * 24) return minutes % 60 === 0 && says(minutes / 60, 'h|hr|hrs|hour|hours')
   if (minutes % (60 * 24) !== 0) return false
   const days = minutes / (60 * 24)
   if (says(days, 'd|day|days')) return true
-  if (days === 7) return /week/.test(flat)
-  if (days === 1) return /daily/.test(flat)
-  if (days >= 28 && days <= 31) return /month/.test(flat)
+  if (days === 7) return /week/.test(nameFlat)
+  if (days === 1) return /daily/.test(nameFlat)
+  if (days >= 28 && days <= 31) return /month/.test(nameFlat)
   return false
 }
 
@@ -75,7 +77,6 @@ function windowLabel(base: string, minutes?: number | null): string {
   return !duration || nameCarriesDuration(base, minutes) ? base : `${base} \u00B7 ${duration}`
 }
 
-const flat = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
 const NUMBER = `(?:\\d+|${NUMBER_WORDS.slice(1).join('|')})`
 const WINDOW_ONLY = new RegExp(
   `^(?:${NUMBER}(?:min|minute|hour|hr|day|week|month)s?|(?:hourly|daily|weekly|monthly))(?:window|limit|usage)?$`,

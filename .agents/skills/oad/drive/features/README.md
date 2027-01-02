@@ -103,6 +103,7 @@ view; find code paths in the source when you need them.
 | [A rejected key's notice](provider-auth-notice.md) | `rejected-key` | A saved key the provider answered 401 to reads "Key rejected" in Settings and is named above a new session, after a reload too; a message that works takes it back |
 | [Images, video and audio in a reply](chat-media.md) | `chat-media` | Workspace media a reply embeds by relative or full path is drawn and plays; a missing file shows a placeholder |
 | [Media from another site](remote-media.md) | `remote-media` | An image, video or audio file at another website shows a placeholder naming its real host and loads only on a click (pointer or keyboard); nothing goes to the other host before it; workspace images load as before |
+| [Interactive replies](interactive-replies.md) | `interactive-replies` | A settled assistant reply expands a source, filters and compares a shortlist, and selects a chart point that the table keeps; the user's copy and a rejected block stay code |
 
 Not mapped yet: the command palette, attachments,
 undo, and everything native. Add a file and a journey when you change one of

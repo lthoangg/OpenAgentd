@@ -257,7 +257,10 @@ fn a_dash_takes_the_whole_prompt_from_stdin() {
     let ran = agentd_run_full(root.path(), &base, true, &["--model", "local:mock-1", "-"], &[], Some(b"PROMPT-FROM-STDIN"));
     assert_eq!(ran.code, 0, "{}", ran.stderr);
     let body = bodies.lock().unwrap()[0].clone();
-    assert!(body.contains("PROMPT-FROM-STDIN") && !body.contains("```"), "{body}");
+    // The guide's example fence is in this same request. Stdin still has to
+    // arrive as the prompt, not inside a fence the way piped text does.
+    assert!(body.contains("PROMPT-FROM-STDIN"), "{body}");
+    assert!(!body.contains("```\nPROMPT-FROM-STDIN"), "{body}");
 }
 
 #[test]

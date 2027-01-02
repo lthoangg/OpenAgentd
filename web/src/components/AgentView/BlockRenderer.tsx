@@ -36,9 +36,11 @@ import { PlanApprovalRow, planDecisionOf } from '../PlanReview/PlanApprovalRow'
 // startup bundle and prefetched while the app is idle.
 const MCPAppResult = lazySurface(() => import('../MCPAppResult'), 'MCPAppResult')
 
-export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, sessionId, leadSessionId, onEdit, editLocked, promptModel, promptThinkingLevel, onRetry, onSwitchModel, latestMCPAppBlockIds, onMentionFileOpen, onOpenSession, activeQuotaWaitBlockId, activeRetryBlockId }: {
+export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, richReply = false, sessionId, leadSessionId, onEdit, editLocked, promptModel, promptThinkingLevel, onRetry, onSwitchModel, latestMCPAppBlockIds, onMentionFileOpen, onOpenSession, activeQuotaWaitBlockId, activeRetryBlockId }: {
   block: ContentBlock
   isStreaming: boolean
+  /** Set by a turn that finished cleanly. Off everywhere else, so a fence stays code. */
+  richReply?: boolean
   sessionId?: string
   /** The open session's parent, when delegated: names the sender for old untagged ``[Lead]:`` rows (older sessions only). */
   leadSessionId?: string
@@ -183,7 +185,7 @@ export const BlockRenderer = memo(function BlockRenderer({ block, isStreaming, s
       // footer's Copy takes the whole answer.
       return (
         <div>
-          <MarkdownBlock content={block.content} sessionId={sessionId} isStreaming={isStreaming} />
+          <MarkdownBlock content={block.content} sessionId={sessionId} isStreaming={isStreaming} richReply={richReply} />
         </div>
       )
     }

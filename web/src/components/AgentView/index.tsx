@@ -337,13 +337,14 @@ export function AgentView({
   // One renderer for every turn, so a finished turn's memo holds while the
   // live one streams. Inline in the turns' ``.map`` it was a new closure per
   // turn per render, which the React Compiler cannot cache either.
-  const renderTurnBlock = useCallback<AssistantTurnProps['renderBlock']>(({ block, isStreaming }) => block.id === composerErrorId ? null : (
+  const renderTurnBlock = useCallback<AssistantTurnProps['renderBlock']>(({ block, isStreaming, richReply }) => block.id === composerErrorId ? null : (
     <div
       data-block-id={block.id}
     >
       <BlockRenderer
         block={block}
         isStreaming={isStreaming}
+        richReply={richReply}
         sessionId={sessionId}
         leadSessionId={leadSessionId}
         onRetry={block.id === endingErrorId ? errorRetry : undefined}

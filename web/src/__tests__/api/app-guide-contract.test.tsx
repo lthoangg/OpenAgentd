@@ -58,7 +58,15 @@ afterEach(() => {
 describe("app guide contract (appv3/crates/agent/data/builtin_prompts.json app_guide)", () => {
   it("has a rule for each thing checked here, and no others", () => {
     const titles = guide.split("\n").flatMap((l) => l.match(/^- \*\*(.+?)\.\*\*/)?.[1] ?? [])
-    expect(titles).toEqual(["Commands the human must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Dashboard", "Shortcuts and themes", "Plugins", "Voice", "About the human"])
+    expect(titles).toEqual(["Commands the human must run", "Documents", "Local pages", "Goals", "Images, video and audio", "Diagrams and math", "Code", "Interactive replies", "Dashboard", "Shortcuts and themes", "Plugins", "Voice", "About the human"])
+  })
+
+  it('renders the interactive example in the guide', async () => {
+    expect(rule('Interactive replies')).toContain('oad-ui')
+    const example = guide.match(/```oad-ui\n[^]*?\n```/)?.[0]
+    expect(example).toBeTruthy()
+    render(<MarkdownBlock content={example!} richReply />)
+    expect(await screen.findByRole('heading', { name: 'References' })).toBeTruthy()
   })
 
   it("names the microphone's place as the app has it", () => {

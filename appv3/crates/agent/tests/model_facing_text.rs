@@ -287,7 +287,10 @@ async fn every_tool_schema_reaches_every_provider_intact() {
 /// `script` and `team` that repeated another one were cut.
 /// Raised by 137 for `app_guide`'s Voice line, so a model reads a misheard word
 /// in a dictated message as the technical term it sounds like.
-const LEAD_ALWAYS_ON_CHARS: usize = 36_941;
+/// Raised by 800 for `app_guide`'s Interactive replies line, so a model can
+/// add one source list, shortlist or chart after the answer and leave a
+/// plain reply as prose.
+const LEAD_ALWAYS_ON_CHARS: usize = 37_741;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_coding_leads_always_on_text_stays_within_its_budget() {

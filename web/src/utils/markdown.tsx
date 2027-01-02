@@ -9,7 +9,7 @@
  * on ``<table>`` itself.
  */
 
-import { createContext, memo, useContext, useMemo, useRef, useState } from 'react'
+import { Component, createContext, memo, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Markdown } from '@tanstack/markdown/react'
 import { parseMarkdown } from '@tanstack/markdown'
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming'
@@ -28,6 +28,7 @@ import { useSmoothStream } from '@/hooks/useSmoothStream'
 import { useClippedEnd } from '@/hooks/use-clipped-end'
 import { createMarkdownChunker } from '@/utils/markdown-chunks'
 import { settleTail } from '@/utils/markdown-tail'
+import { RICH_REPLY_LANG, richReplyFenceBodies } from '@/utils/rich-reply-fence'
 import {
   MathBlock,
   MathSpan,
@@ -218,6 +219,49 @@ const HighlightedCode = memo(function HighlightedCode({
   )
 })
 
+const MarkdownRichContext = createContext<ReadonlySet<string> | null>(null)
+const RichReplySourceContext = createContext('')
+
+/** Shown while the view loads, and if it fails: the fence text, never a blank reply. */
+function RichReplyCode() {
+  const source = useContext(RichReplySourceContext)
+  return <HighlightedCode code={source} language={RICH_REPLY_LANG} />
+}
+
+const RichReplyView = lazySurface(() => import('@/components/RichReply/RichReply'), 'RichReply', { fallback: <RichReplyCode /> })
+
+class RichReplyBoundary extends Component<{ source: string; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Rich reply failed', error)
+  }
+
+  render() {
+    return this.state.failed ? <HighlightedCode code={this.props.source} language={RICH_REPLY_LANG} /> : this.props.children
+  }
+}
+
+function richBody(codeText: string, bodies: ReadonlySet<string>): string | undefined {
+  if (bodies.has(codeText)) return codeText
+  if (codeText.endsWith('\n') && bodies.has(codeText.slice(0, -1))) return codeText.slice(0, -1)
+  return undefined
+}
+
+function RichReplySlot({ source }: { source: string }) {
+  return (
+    <RichReplyBoundary key={source} source={source}>
+      <RichReplySourceContext.Provider value={source}>
+        <RichReplyView source={source} />
+      </RichReplySourceContext.Provider>
+    </RichReplyBoundary>
+  )
+}
+
 function renderCellWithBr(children: React.ReactNode): React.ReactNode {
   if (typeof children === 'string') {
     const regex = /<br\s*\/?>/i
@@ -353,10 +397,16 @@ export const MarkdownBlock = memo(function MarkdownBlock({
   resolveMediaSrc,
   allowHtml = false,
   linksAsText = false,
+  richReply = false,
 }: {
   content: string
   sessionId?: string
   isStreaming?: boolean
+  /**
+   * Draw a closed ```oad-ui fence. Off by default: only a turn that finished
+   * cleanly sets it, and a quote, a document or the user's own text never does.
+   */
+  richReply?: boolean
   /**
    * Resolves a relative image/video ``src`` (e.g. against the folder of a
    * workspace ``.md`` file). Absolute, ``data:``, ``blob:`` and ``/api/``
@@ -384,6 +434,13 @@ export const MarkdownBlock = memo(function MarkdownBlock({
   // open tail chunk.
   const live = isStreaming || smoothedContent !== content
   const displayContent = live ? smoothedContent : content
+  // The original reply, not the repaired Markdown, and only once the whole
+  // reveal has caught up. A settled chunk must not activate early.
+  const richBodies = useMemo(() => {
+    if (!richReply || linksAsText || live) return null
+    const bodies = richReplyFenceBodies(content)
+    return bodies.length ? new Set(bodies) : null
+  }, [richReply, linksAsText, live, content])
 
   // Me: fixNestedFences is pure; memoize so we don't re-walk the whole
   // string on scroll-triggered parent re-renders either.
@@ -406,6 +463,7 @@ export const MarkdownBlock = memo(function MarkdownBlock({
     <MarkdownStreamingContext.Provider value={live}>
       <MarkdownSessionContext.Provider value={sessionId}>
         <MarkdownMediaContext.Provider value={resolveMediaSrc}>
+          <MarkdownRichContext.Provider value={richBodies}>
           {/* `data-streaming` draws the live caret after the last text block (index.css). */}
           <div className="oa-prose text-sm" data-streaming={live ? '' : undefined}>
             {chunks ? (
@@ -424,6 +482,7 @@ export const MarkdownBlock = memo(function MarkdownBlock({
               </Markdown>
             )}
           </div>
+          </MarkdownRichContext.Provider>
         </MarkdownMediaContext.Provider>
       </MarkdownSessionContext.Provider>
     </MarkdownStreamingContext.Provider>
@@ -470,6 +529,7 @@ const MarkdownMediaContext = createContext<((src: string) => string) | undefined
 // configured, so nothing has wrapped it in spans yet.
 function MarkdownPre(props: React.HTMLAttributes<HTMLPreElement> & { 'data-lang'?: string }) {
   const isStreaming = useContext(MarkdownStreamingContext)
+  const richBodies = useContext(MarkdownRichContext)
   const codeEl = props.children as React.ReactElement<{ children?: unknown }>
   const codeText = typeof codeEl?.props?.children === 'string' ? codeEl.props.children : ''
   // ``data-lang`` falls back to "plaintext" for a bare fence, where the
@@ -480,6 +540,12 @@ function MarkdownPre(props: React.HTMLAttributes<HTMLPreElement> & { 'data-lang'
   const normalizedLanguage = language?.toLowerCase()
   if (normalizedLanguage === 'math' || normalizedLanguage === 'katex') {
     return <MathBlock math={codeText} />
+  }
+  // Language alone is not enough: the body has to be one closed top-level fence
+  // in the original reply. Anything else, including a quote or a duplicate, stays code.
+  if (richBodies && normalizedLanguage === RICH_REPLY_LANG) {
+    const body = richBody(codeText, richBodies)
+    if (body !== undefined) return <RichReplySlot source={body} />
   }
   // A diagram once its fence is closed: always after the stream, and during
   // it only for fences marked complete.

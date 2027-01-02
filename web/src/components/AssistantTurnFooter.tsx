@@ -30,6 +30,7 @@ import { TurnFileList } from '@/components/AgentView/TurnFileList'
 import { TurnActionButton } from '@/components/AgentView/TurnActionButton'
 import { StoppedMark } from '@/components/AgentView/StoppedMark'
 import { WindowedList } from '@/components/AgentView/WindowedList'
+import { isProviderErrorBlock } from '@/components/AgentView/provider-status'
 import { useAgentStore } from '@/stores/useAgentStore'
 import { openTelemetry } from '@/stores/useTelemetryStore'
 
@@ -332,7 +333,7 @@ export interface AssistantTurnProps {
   /** Total length of the parent's full block list (for `isLast` cursor). */
   totalBlocks: number
   /** Per-view block renderer. */
-  renderBlock: (args: { block: ContentBlock; isStreaming: boolean; isLast: boolean }) => ReactNode
+  renderBlock: (args: { block: ContentBlock; isStreaming: boolean; isLast: boolean; richReply: boolean }) => ReactNode
   /** Footer density. */
   size?: 'compact' | 'roomy'
   /**
@@ -381,6 +382,9 @@ export const AssistantTurn = memo(function AssistantTurn({
     for (let i = blocks.length - 1; i >= 0; i--) if (blocks[i].type === 'compaction') return i
     return -1
   }, [reader, blocks])
+  // A source, shortlist or chart activates only after a turn that finished
+  // cleanly. Streaming, a question, a stop and a provider error stay code.
+  const richReply = !turnIsOpen && !blocks.some((block) => block.turnInterrupted || isProviderErrorBlock(block))
 
   const renderAt = (j: number) => {
     const block = blocks[j]
@@ -395,7 +399,7 @@ export const AssistantTurn = memo(function AssistantTurn({
     // state is indicated by `block.extra?.state === 'compacting'`.
     const isCompactionStreaming = isWorking && block.type === 'compaction' && block.extra?.state === 'compacting'
     const isStreaming = isCompactionStreaming || (isWorking && absoluteIdx >= finalizedCount && isLast)
-    return renderBlock({ block, isStreaming, isLast })
+    return renderBlock({ block, isStreaming, isLast, richReply })
   }
   // One row per piece: a block, or a fold of them. A long turn draws only the
   // rows near the screen (``WindowedList``), and so does a long fold.

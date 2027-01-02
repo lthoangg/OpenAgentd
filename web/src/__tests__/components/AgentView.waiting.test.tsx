@@ -93,4 +93,11 @@ describe('AgentView: what a finished answer waits for', () => {
     renderView({ blocks: [...BLOCKS, report] })
     expect(line()?.textContent).toBe('Waiting for Port the tests')
   })
+
+  it('stays under the dots that stand in for the reply, so the first words do not move it up and back', () => {
+    renderView({ isWorking: true, isTurnOpen: true, currentBlocks: [{ id: 'u3', type: 'user', content: 'Go on.' }] })
+    const dots = document.querySelector('[aria-label="Agent is preparing a response"]')
+    expect(dots).toBeTruthy()
+    expect(dots!.compareDocumentPosition(line()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
 })

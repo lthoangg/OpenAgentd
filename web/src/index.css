@@ -1431,7 +1431,9 @@ html[data-app-hidden="true"] *::after {
 
 .oa-prose {
   color: var(--color-text);
-  line-height: 1.65;
+  /* 25px at the default 15px. A whole number: the view scrolls by whole
+   * pixels, so a fraction per line shakes the end of a streaming reply. */
+  line-height: calc(5 / 3);
   overflow-wrap: anywhere;
 }
 /* Space comes before a block, so the first and last ones add none: 12px

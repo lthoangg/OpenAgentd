@@ -15,7 +15,8 @@
  * reasoning is rarely complex prose; only the section headers get emphasis.
  *
  * The trace always renders in full: no height cap, no scroll box, no toggle.
- * The transcript scrolls; the trace just grows with it.
+ * The transcript scrolls; the trace just grows with it. Its lines are a whole
+ * 21px at the default size, as ``.oa-prose`` explains.
  */
 import { splitSections } from '@/utils/thinking'
 import { useSmoothStream } from '@/hooks/useSmoothStream'
@@ -40,7 +41,7 @@ export function Thinking({ content, isStreaming = false }: ThinkingProps) {
     <div className="my-1 min-w-0" data-thinking>
       <div
         data-thinking-trace
-        className="selectable-text mt-1 mb-2 min-w-0 space-y-2 text-xs leading-relaxed text-(--color-text-muted) [overflow-wrap:anywhere]"
+        className="selectable-text mt-1 mb-2 min-w-0 space-y-2 text-xs leading-[calc(21/13)] pointer-coarse:leading-relaxed text-(--color-text-muted) [overflow-wrap:anywhere]"
       >
         {sections.map((s, i) => (
           <div key={i} className="min-w-0">

@@ -906,9 +906,6 @@ export function AgentView({
                 renderTurnBlock={renderTurnBlock}
               />
 
-            {/* ``-mt-1`` keeps the footer's own gap (``space-y-2``) above it. */}
-            {waitingLine && <div className="-mt-1 empty:hidden">{waitingLine}</div>}
-
             {restoredQuotaWait && (
               <QuotaWaitNotice wait={restoredQuotaWait} sessionId={sessionId} persist={false} />
             )}
@@ -928,6 +925,11 @@ export function AgentView({
               (isWorking && !answerHoldsReport && !endsOnRunningTool(blocks) && currentBlocks.every((b) => b.type === 'user' || isBlankContentBlock(b)))) && (
               <PendingDots />
             )}
+
+            {/* After the dots: the reply's first words take their place, so the
+                line only moves down. ``-mt-1`` keeps the footer's own gap
+                (``space-y-2``) above it. */}
+            {waitingLine && <div className="-mt-1 empty:hidden">{waitingLine}</div>}
 
             {/* Queued and steer messages wait here, faded, under the turn
                 they are queued behind, in every session. */}

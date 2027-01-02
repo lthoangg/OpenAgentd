@@ -72,6 +72,9 @@ message:
 - a user message holding ``drive:spent <protocol>``: once its tool has
   finished, HTTP 429 for a used-up quota on every request over that protocol
   (an account that runs out in the middle of a run); the other protocols answer
+- a user message holding ``drive:think <n>``: ``n`` words of reasoning
+  before each of its answers and tool calls, streamed like the reply (OpenAI
+  Chat Completions only)
 - a user message holding ``drive:cut <n>``: its first ``n`` streamed answers
   stop halfway, with no closing event, as when a provider or a proxy drops the
   connection; the one after them is whole
@@ -129,6 +132,7 @@ LIMIT = re.compile(r"drive:limit\s+(\d+)")
 LIMITED_KEY = "drive-limited"
 STATUS = re.compile(r"drive:status\s+([45]\d\d)")
 SPENT = re.compile(r"drive:spent\s+(chat|responses|messages)")
+THINK = re.compile(r"drive:think\s+(\d+)")
 CUT = re.compile(r"drive:cut\s+(\d+)")
 # How many streamed answers each `drive:cut` prompt has had cut.
 _CUTS: dict[str, int] = {}
@@ -255,6 +259,11 @@ def chat_events(kind: str, value: str) -> list[tuple[str | None, dict]]:
     usage = {"prompt_tokens": 10, "completion_tokens": 20, "total_tokens": 30}
     events.append({"id": "stub-1", "object": "chat.completion.chunk", "model": MODEL, "choices": [], "usage": usage})
     return [(None, event) for event in events]
+
+
+def thinking_chunk(text: str) -> dict:
+    choice = {"index": 0, "delta": {"reasoning_content": text}, "finish_reason": None}
+    return {"id": "stub-1", "object": "chat.completion.chunk", "created": int(time.time()), "model": MODEL, "choices": [choice]}
 
 
 def responses_events(kind: str, value: str) -> list[tuple[str | None, dict]]:
@@ -406,6 +415,9 @@ class Handler(BaseHTTPRequestHandler):
         if slow and value.startswith("Stub summary ("):
             time.sleep(float(slow.group(1)))
         events = events_for(kind, value)
+        think = THINK.search(last)
+        if think and protocol == "chat":
+            events[1:1] = [(None, thinking_chunk(f"thought{i} ")) for i in range(int(think.group(1)))]
         cut = CUT.search(last)
         if cut and _CUTS.get(last, 0) < int(cut.group(1)):
             _CUTS[last] = _CUTS.get(last, 0) + 1

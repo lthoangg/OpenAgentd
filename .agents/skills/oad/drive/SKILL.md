@@ -85,6 +85,7 @@ on every `up`, `run` and `down`.
 WIDTHS=phone .agents/skills/oad/drive/scripts/drive.sh run    # one width
 WIDTHS=tablet .agents/skills/oad/drive/scripts/drive.sh run message review # an iPad, upright
 COLOR_SCHEME=dark .agents/skills/oad/drive/scripts/drive.sh run review      # the dark theme
+BROWSER=webkit .agents/skills/oad/drive/scripts/drive.sh run html-file      # the engine of the macOS and iOS apps
 ```
 
 A journey is one file in `scripts/journeys/`. It runs once per width in a

@@ -22,7 +22,9 @@ const OUT_DIR = process.env.OUT_DIR
 const HERE = new URL(".", import.meta.url).pathname
 
 // Playwright is installed once, for the README screenshots.
-const { chromium, expect } = createRequire(`${ROOT}/scripts/readme-shots/`)("playwright/test")
+const { chromium, webkit, expect } = createRequire(`${ROOT}/scripts/readme-shots/`)("playwright/test")
+/** The engine of the macOS and iOS apps, for a change that touches frames, selection or storage. */
+const WEBKIT = process.env.BROWSER === "webkit"
 
 const WIDTHS = {
   phone: { viewport: { width: 402, height: 874 }, hasTouch: true, isMobile: true },
@@ -102,7 +104,11 @@ async function runJourney(browser, name, run, width, report) {
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   const pageErrors = []
-  page.on("pageerror", (error) => pageErrors.push(String(error)))
+  page.on("pageerror", (error) => {
+    // WebKit reports a request a reload cut off as an uncaught error of this kind.
+    if (WEBKIT && /due to access control checks/.test(String(error))) return
+    pageErrors.push(String(error))
+  })
   const entry = { journey: name, width, ok: true, steps: [], pageErrors }
   report.push(entry)
   let n = 0
@@ -256,7 +262,7 @@ const widths = (process.env.WIDTHS ?? "phone,desktop").split(",")
 
 mkdirSync(OUT_DIR, { recursive: true })
 // The bundled Chromium when it is installed, else the system Chrome.
-const browser = await chromium.launch().catch(() => chromium.launch({ channel: "chrome" }))
+const browser = await (WEBKIT ? webkit : chromium).launch().catch(() => (WEBKIT ? webkit : chromium).launch({ channel: "chrome" }))
 const report = []
 try {
   for (const name of names) {

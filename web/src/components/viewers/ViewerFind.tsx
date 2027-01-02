@@ -12,7 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from '@/lib/utils'
 import { FindBar } from '@/components/ui/find-bar'
-import { findRanges } from '@/components/TranscriptFind'
+import { findRanges, highlights, makeHighlight } from '@/components/TranscriptFind'
 import { findFolded } from '@/lib/text/fold-text'
 
 const MAX_MATCHES = 10_000
@@ -45,22 +45,6 @@ export function findShortcut(open: () => void) {
       open()
     }
   }
-}
-
-interface HighlightRegistry {
-  set: (name: string, value: unknown) => void
-  delete: (name: string) => void
-}
-
-function highlights(): HighlightRegistry | null {
-  const css = (globalThis as { CSS?: { highlights?: HighlightRegistry } }).CSS
-  const Ctor = (globalThis as { Highlight?: unknown }).Highlight
-  return css?.highlights && typeof Ctor === 'function' ? css.highlights : null
-}
-
-function makeHighlight(ranges: Range[]): unknown {
-  const Ctor = (globalThis as unknown as { Highlight: new (...ranges: Range[]) => unknown }).Highlight
-  return new Ctor(...ranges)
 }
 
 export function ViewerFind({ texts, root, onReveal, onClose, label, className }: {

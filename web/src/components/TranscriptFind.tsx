@@ -18,18 +18,18 @@ const MAX_MATCHES = 1000
 const HIGHLIGHT_ALL = 'oa-find'
 const HIGHLIGHT_CURRENT = 'oa-find-current'
 
-interface HighlightRegistry {
+export interface HighlightRegistry {
   set: (name: string, value: unknown) => void
   delete: (name: string) => void
 }
 
-function highlights(): HighlightRegistry | null {
+export function highlights(): HighlightRegistry | null {
   const css = (globalThis as { CSS?: { highlights?: HighlightRegistry } }).CSS
   const Ctor = (globalThis as { Highlight?: unknown }).Highlight
   return css?.highlights && typeof Ctor === 'function' ? css.highlights : null
 }
 
-function makeHighlight(ranges: Range[]): unknown {
+export function makeHighlight(ranges: Range[]): unknown {
   const Ctor = (globalThis as unknown as { Highlight: new (...ranges: Range[]) => unknown }).Highlight
   return new Ctor(...ranges)
 }

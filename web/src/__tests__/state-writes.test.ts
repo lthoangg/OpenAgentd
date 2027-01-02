@@ -135,12 +135,10 @@ const PREVIEW_TAB_SIBLINGS: Record<string, string> = {
   pageView: 'the mirror of framePage.current for drawing, set only by movePage',
   mode: 'browse or pick elements to comment on: a toggle the page mirrors',
   deviceId: 'the chosen screen size',
-  rotated: 'whether the fixed size is on its side: a toggle',
-  consoleEntries: "the page's console lines: data",
-  consoleOpen: 'whether the console shows: a toggle',
+  errors: 'what the page logged as errors: data',
+  errorsOpen: 'whether the errors are listed: a toggle',
   comments: 'the comments collected on this page: data',
   draft: 'the element a comment is being written for: a target',
-  resized: "whether the size button says the Responsive page's size after a resize: a toggle a timer turns off",
   slim: "whether a phone's bar is one line because the page was read downward: a toggle the page's scroll and a tap set",
 }
 

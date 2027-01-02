@@ -33,7 +33,7 @@ export function useChatPreview({ workspace, isMobile, inputRef, setWorkspacePane
     inputRef.current?.focus()
   }, [inputRef, isMobile, setWorkspacePanel])
 
-  // The Preview console's errors, as a paragraph of the draft (not sent).
+  // A page's errors, as a paragraph of the draft (not sent).
   const handleSendPreviewText = useCallback((text: string) => {
     inputRef.current?.appendValue(text, { paragraph: true })
     if (isMobile) setWorkspacePanel(null)

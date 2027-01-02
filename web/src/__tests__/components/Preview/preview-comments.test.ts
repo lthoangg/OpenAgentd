@@ -148,11 +148,10 @@ describe('preview comments', () => {
 })
 
 describe('device presets', () => {
-  it('sizes, rotates, and fits frames', () => {
+  it('sizes and fits frames', () => {
     const mobile = devicePreset('mobile')
-    expect(frameSize(mobile, false)).toEqual({ width: 390, height: 844 })
-    expect(frameSize(mobile, true)).toEqual({ width: 844, height: 390 })
-    expect(frameSize(devicePreset('responsive'), false)).toBeNull()
+    expect(frameSize(mobile)).toEqual({ width: 390, height: 844 })
+    expect(frameSize(devicePreset('responsive'))).toBeNull()
     expect(devicePreset('nope').id).toBe('responsive')
     expect(fitScale({ width: 1440, height: 900 }, { width: 720, height: 900 })).toBe(0.5)
     expect(fitScale({ width: 390, height: 844 }, { width: 2000, height: 2000 })).toBe(1)

@@ -7,7 +7,7 @@ import { createServer } from "node:http"
 export default async function previewAddress({ page, expect, step, newSessionInDemo, send, openInReviewPanel, run, demo, phone }) {
   const body = {
     "/notes": `<h1>Notes ${run}</h1>`,
-    "/long": `<h1>Long ${run}</h1>${"<p>Line of text to read.</p>".repeat(200)}`,
+    "/long": `<h1>Long ${run}</h1><a href="/notes">To notes</a>${"<p>Line of text to read.</p>".repeat(200)}`,
     "/broken": `<h1>Broken ${run}</h1><script>setTimeout(() => console.error("boom ${run}"), 300)</script>`,
   }
   const titles = { "/long": `<title>Long read ${run}</title>` }
@@ -50,17 +50,36 @@ export default async function previewAddress({ page, expect, step, newSessionInD
     await expect(panel.locator("[data-address-at-rest] > span").nth(1)).toHaveText("/long")
   })
 
-  if (!phone) {
-    await step("resizing the canvas shows the page's size in the size button, not over the page", async () => {
-      const handle = page.getByRole("separator", { name: "Resize canvas" })
-      const box = await handle.boundingBox()
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-      await page.mouse.down()
-      await page.mouse.move(box.x - 60, box.y + box.height / 2, { steps: 5 })
-      await page.mouse.up()
-      await expect(panel.getByRole("button", { name: "Device size" }).getByRole("status")).toHaveText(/^\d+ × \d+$/)
-    })
+  const more = async (name, role = "menuitem") => {
+    await panel.getByRole("button", { name: "More preview actions" }).click()
+    await page.getByRole(role, { name }).click()
+    // A phone's sheet still covers the page while it slides away.
+    await expect(page.locator("[data-bottom-sheet]")).toHaveCount(0)
   }
+  await step("the menu lays the page out at another width, and back", async () => {
+    await more(/^Tablet/, "menuitemradio")
+    await expect(panel.locator("[data-frame-caption]")).toContainText("768 × 1024")
+    await more(/^Fit the panel/, "menuitemradio")
+    await expect(panel.locator("[data-frame-caption]")).toHaveCount(0)
+  })
+
+  await step("a link in the page, then Back in the bar and Forward in the menu", async () => {
+    await frame().getByRole("link", { name: "To notes" }).click()
+    await expect(frame().getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
+    await panel.getByRole("button", { name: "Back", exact: true }).click()
+    await expect(frame().getByRole("heading", { name: `Long ${run}` })).toBeVisible()
+    if (phone) await more("Forward")
+    else {
+      // By keyboard alone.
+      await panel.getByRole("button", { name: "More preview actions" }).focus()
+      await page.keyboard.press("Enter")
+      await expect(page.getByRole("menuitem", { name: "Forward" })).toBeVisible()
+      await page.keyboard.press("Enter")
+    }
+    await expect(frame().getByRole("heading", { name: `Notes ${run}` })).toBeVisible()
+    await panel.getByRole("button", { name: "Back", exact: true }).click()
+    await expect(frame().getByRole("heading", { name: `Long ${run}` })).toBeVisible()
+  })
 
   await step("typing narrows the list", async () => {
     await address().click()
@@ -89,16 +108,22 @@ export default async function previewAddress({ page, expect, step, newSessionInD
     await address().fill(broken)
     await address().press("Enter")
     await expect(frame().getByRole("heading", { name: `Broken ${run}` })).toBeVisible()
-    await expect(panel.getByRole("button", { name: "Open the console: 1 error" })).toBeVisible()
+    const chip = panel.getByRole("button", { name: "Show 1 error" })
+    await expect(chip).toBeVisible()
+    // Inside the field, at its end.
+    const [inner, field] = [await chip.boundingBox(), await address().boundingBox()]
+    expect(inner.y).toBeGreaterThanOrEqual(field.y)
+    expect(inner.y + inner.height).toBeLessThanOrEqual(field.y + field.height)
+    expect(inner.x).toBeGreaterThan(field.x + field.width / 2)
     // Without a <title>, the tab names the address.
     await expect(page.getByRole("button", { name: `Preview ${host}`, exact: true })).toBeVisible()
   })
 
-  await step("the chip opens the console; Send to agent puts the error into the message box", async () => {
-    await panel.getByRole("button", { name: "Open the console: 1 error" }).click()
-    const console = page.getByRole("region", { name: "Preview console" })
-    await expect(console.getByText(`boom ${run}`)).toBeVisible()
-    await console.getByRole("button", { name: "Send to agent" }).click()
+  await step("the chip lists the errors; Send to agent puts the error into the message box", async () => {
+    await panel.getByRole("button", { name: "Show 1 error" }).click()
+    const errors = page.getByRole("region", { name: "Page errors" })
+    await expect(errors.getByText(`boom ${run}`)).toBeVisible()
+    await errors.getByRole("button", { name: "Send to agent" }).click()
     const input = page.getByRole("textbox", { name: "Message input" })
     await expect(input).toBeVisible()
     await expect(input).toContainText(`boom ${run}`)
@@ -110,8 +135,8 @@ export default async function previewAddress({ page, expect, step, newSessionInD
   if (phone) {
     await step("on a phone, reading a long page down shrinks the bar to one line", async () => {
       await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
-      // The bar stays whole while the console is open: close it to read.
-      await page.getByRole("button", { name: "Close console" }).click()
+      // The bar stays whole while the errors are open: close it to read.
+      await page.getByRole("button", { name: "Close errors" }).click()
       await address().click()
       await address().fill(long)
       await address().press("Enter")
@@ -141,8 +166,6 @@ export default async function previewAddress({ page, expect, step, newSessionInD
 
   await step("an address where nothing runs says so, and offers only pages that are not on that dead server", async () => {
     if (!(await address().isVisible())) await openInReviewPanel("Preview", (p) => p.getByRole("textbox", { name: "Preview address" }))
-    const closeConsole = page.getByRole("button", { name: "Close console" })
-    if (await closeConsole.count()) await closeConsole.click()
     await address().click()
     await address().fill(`localhost:9/down-${run}`)
     await address().press("Enter")

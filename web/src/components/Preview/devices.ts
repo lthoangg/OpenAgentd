@@ -26,10 +26,9 @@ export function agentFrameSize(device: string | undefined, orientation: string |
   return turned ? { width: size.height, height: size.width } : size
 }
 
-/** The frame size for ``preset``, swapped when ``rotated``. */
-export function frameSize(preset: DevicePreset, rotated: boolean): { width: number; height: number } | null {
-  if (preset.width === null || preset.height === null) return null
-  return rotated ? { width: preset.height, height: preset.width } : { width: preset.width, height: preset.height }
+/** The frame size for ``preset``; null fills the panel. */
+export function frameSize(preset: DevicePreset): { width: number; height: number } | null {
+  return preset.width === null || preset.height === null ? null : { width: preset.width, height: preset.height }
 }
 
 /** Scale that fits ``size`` inside the available box, never enlarging. */

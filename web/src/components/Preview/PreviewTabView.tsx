@@ -26,6 +26,7 @@ import { CommentTool, PhoneFileTools } from '../WorkspacePanel/CommentTool'
 import { FileBar } from '../WorkspacePanel/FileBar'
 import { statCodingWorkspaceFile } from '@/api/client'
 import type { WorkspaceFileInfo } from '@/api/types'
+import type { ActionSheetItem } from '@/components/ui/action-sheet'
 import { Kbd } from '@/components/ui/kbd'
 import { EmptyState } from '@/components/ui/empty-state'
 import { openExternalUrl } from '@/lib/open-external'
@@ -38,7 +39,7 @@ import { chatMentionedPages } from './preview-mentions'
 import { RECOVERY_IDLE, isCurrentRecovery, previewRecoveryMachine } from './preview-recovery-state'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
 import { ErrorsChip } from './ErrorsChip'
-import { PreviewConsole } from './PreviewConsole'
+import { PageErrors } from './PageErrors'
 import { PreviewPagePicker } from './PreviewPagePicker'
 import { PreviewToolbar } from './PreviewToolbar'
 import { useElementSize } from './use-element-size'
@@ -65,12 +66,11 @@ import {
   type DockCommand,
   type ElementDescriptor,
   type InspectMode,
-  type PreviewConsoleEntry,
   commandMessage,
   parsePageMessage,
 } from './preview-protocol'
 
-const MAX_CONSOLE_ENTRIES = 300
+const MAX_ERRORS = 300
 /** After ``load``, how long a page may take to report ``ready`` before the tools count as missing. */
 const READY_GRACE_MS = 800
 /** How long a page gets to answer after the app came back, before it is loaded afresh. Generous: a busy page must not lose its state. */
@@ -83,8 +83,6 @@ const RECOVER_DEADLINE_MS = 20_000
 const LOADING_CAP_MS = 20_000
 /** Room under a framed page for the line that says its size. */
 const FRAME_CAPTION_PX = 20
-/** How long the size button says a Responsive page's size after the panel was resized. */
-const RESIZE_CAPTION_MS = 1200
 /** How long Undo stays on offer after comments were removed, as for a deleted session. */
 const COMMENT_UNDO_MS = 10_000
 
@@ -190,9 +188,9 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
   }, [movePage])
   const [mode, setMode] = useState<InspectMode>('browse')
   const [deviceId, setDeviceId] = useState<DevicePreset['id']>('responsive')
-  const [rotated, setRotated] = useState(false)
-  const [consoleEntries, setConsoleEntries] = useState<PreviewConsoleEntry[]>([])
-  const [consoleOpen, setConsoleOpen] = useState(false)
+  // What the page logged as errors since it loaded.
+  const [errors, setErrors] = useState<string[]>([])
+  const [errorsOpen, setErrorsOpen] = useState(false)
   // The page scrolled down: a phone's bar shrinks to one line until it scrolls up or is tapped.
   const [slim, setSlim] = useState(false)
   const [comments, setComments] = useState<PreviewComment[]>([])
@@ -215,24 +213,10 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
   const stage = useElementSize(stageRef)
 
   const preset = devicePreset(deviceId)
-  const size = frameSize(preset, rotated)
+  const size = frameSize(preset)
   const scale = fitScale(size, { width: stage.width - 16, height: stage.height - 16 - FRAME_CAPTION_PX })
   const scaleRef = useRef(scale)
   scaleRef.current = scale
-  // In Responsive the page is as wide as the panel: the size button says its size for a moment while that changes.
-  const [resized, setResized] = useState(false)
-  const measuredRef = useRef(false)
-  useEffect(() => {
-    if (stage.width <= 0 || stage.height <= 0) return
-    // The first measurement is not a resize.
-    if (!measuredRef.current) {
-      measuredRef.current = true
-      return
-    }
-    setResized(true)
-    const timer = window.setTimeout(() => setResized(false), RESIZE_CAPTION_MS)
-    return () => window.clearTimeout(timer)
-  }, [stage.width, stage.height])
   const modeRef = useRef(mode)
   modeRef.current = mode
   const commentsRef = useRef(comments)
@@ -339,7 +323,7 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
           if (message.status !== 'down') onPageTitleRef.current?.(tabId, message.title, message.path)
           if (message.doc && message.doc !== docRef.current) {
             // A new page, as in a browser's console without "Preserve log".
-            if (docRef.current !== null) setConsoleEntries([])
+            if (docRef.current !== null) setErrors([])
             docRef.current = message.doc
           }
           const win = frameRef.current?.contentWindow
@@ -373,7 +357,7 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
           break
         }
         case 'console':
-          setConsoleEntries((prev) => [...prev, ...message.entries].slice(-MAX_CONSOLE_ENTRIES))
+          setErrors((prev) => [...prev, ...message.entries.filter((e) => e.level === 'error').map((e) => e.message)].slice(-MAX_ERRORS))
           break
         case 'mode':
           setMode(message.mode)
@@ -672,11 +656,10 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
     setDraft(null)
   }
 
-  const errorCount = consoleEntries.filter((e) => e.level === 'error').length
+  const errorsShown = errorsOpen && errors.length > 0
   const designDisabled = !ready || pageDown
   const targetHost = targetOrigin ? targetOrigin.replace(/^[a-z]+:\/\//i, '') : null
   const downTitle = `Nothing is running on ${targetHost ?? 'this address'} yet`
-  const consoleLabel = errorCount ? `Console (${errorCount} ${errorCount === 1 ? 'error' : 'errors'})` : 'Console'
   const designLabel = designDisabled
     ? 'Comment (unavailable on this page)'
     : phone
@@ -692,15 +675,22 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
       </Button>
     </div>
   )
-  const openLabel = reach === 'relay' ? 'Open in your browser (not available from this device)' : 'Open in your browser'
-  const openDisabled = !pageUrl || reach === 'relay'
-  // Back and Forward need the page's own script; say which thing is missing.
-  const navReason = (dir: 'back' | 'forward') => pageDown
-    ? `Can't go ${dir}: ${downTitle.charAt(0).toLowerCase()}${downTitle.slice(1)}`
+  // Back needs the page's own script; say which thing is missing.
+  const backBlocked = pageDown
+    ? `Can't go back: ${downTitle.charAt(0).toLowerCase()}${downTitle.slice(1)}`
     : scriptMissing
-      ? `Can't go ${dir} on this page: it did not load the OpenAgentd page script`
-      : `Can't go ${dir} yet: the page is still loading`
-  const errorsChip = errorCount > 0 && <ErrorsChip count={errorCount} onOpen={() => setConsoleOpen(true)} />
+      ? "Can't go back on this page: it did not load the OpenAgentd page script"
+      : "Can't go back yet: the page is still loading"
+  // How wide the page is laid out, and the way out of the app.
+  const viewItems: ActionSheetItem[] = [
+    ...DEVICE_PRESETS.map((p) => {
+      const at = p.width ? p : stage
+      return { id: p.id, label: p.label, detail: at.width ? `${Math.round(at.width)} × ${Math.round(at.height ?? 0)}` : undefined, role: 'radio' as const, checked: deviceId === p.id, run: () => setDeviceId(p.id) }
+    }),
+    // A relayed page lives on this app's relay, which another browser cannot use.
+    ...(reach === 'relay' ? [] : [{ id: 'open-external', label: 'Open in your browser', separatorBefore: true, disabled: !pageUrl, run: () => { if (pageUrl) void openExternalUrl(pageUrl) } }]),
+  ]
+  const errorsChip = errors.length > 0 && <ErrorsChip count={errors.length} onOpen={() => setErrorsOpen(true)} />
   // A link in a file's page opens in the same tab: the way back to the file.
   const backFromPage = target.kind === 'file' && pagePath !== target.path && (
     <IconButton label="Back" className={phone ? 'size-11! rounded-full!' : undefined} disabled={!ready} onClick={() => post({ type: 'history', dir: -1 })}>
@@ -736,10 +726,7 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
           // A phone has these at the foot of the page, in thumb reach.
           status={!phone && errorsChip}
           comment={!phone && <CommentTool label={designLabel} active={mode === 'inspect'} disabled={designDisabled} onClick={() => toggleDesignRef.current()} />}
-          menuItems={[
-            ...DEVICE_PRESETS.map((p) => ({ id: p.id, label: p.label, detail: p.width ? `${p.width} × ${p.height}` : undefined, role: 'radio' as const, checked: deviceId === p.id, run: () => setDeviceId(p.id) })),
-            { id: 'open-external', label: openLabel, separatorBefore: true, disabled: openDisabled, run: () => { if (pageUrl) void openExternalUrl(pageUrl) } },
-          ]}
+          menuItems={viewItems}
           onRefresh={() => void reload()}
         />
         {phone && (
@@ -753,35 +740,24 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
         phone={phone}
         url={displayUrl}
         loading={loading && !pageDown}
-        canNavigate={ready && !pageDown}
-        navReason={navReason}
-        onHistory={(dir) => post({ type: 'history', dir })}
+        backBlocked={ready && !pageDown ? null : backBlocked}
+        onBack={() => post({ type: 'history', dir: -1 })}
         onReload={() => void reload()}
-        errorCount={errorCount}
-        onShowErrors={() => setConsoleOpen(true)}
+        errorCount={errors.length}
+        onShowErrors={() => setErrorsOpen(true)}
         recent={() => recentPreviewUrls(workspace)}
         mentioned={() => chatMentionedPages(workspace)}
         onSubmit={submitUrl}
         onEdit={() => setAddressError(null)}
-        deviceId={deviceId}
-        onDevice={setDeviceId}
-        fixedSize={Boolean(size)}
-        // A phone's panel resizes with its keyboard, not to try a width: no caption there.
-        resizingCaption={!phone && !size && resized ? frameCaption(stage, 1) : null}
-        rotated={rotated}
-        onRotate={() => setRotated((r) => !r)}
         commentLabel={designLabel}
         commentDisabled={designDisabled}
         commenting={mode === 'inspect'}
         onComment={() => toggleDesignRef.current()}
-        consoleOpen={consoleOpen}
-        consoleLabel={consoleLabel}
-        onToggleConsole={() => setConsoleOpen((o) => !o)}
-        openLabel={openLabel}
-        openDisabled={openDisabled}
-        openDisabledReason={reach === 'relay' ? undefined : 'No page loaded yet'}
-        onOpen={() => pageUrl && void openExternalUrl(pageUrl)}
-        slim={slim && mode !== 'inspect' && !consoleOpen}
+        menuItems={[
+          { id: 'forward', label: 'Forward', disabled: !ready || pageDown, run: () => post({ type: 'history', dir: 1 }) },
+          ...viewItems.map((item, i) => (i === 0 ? { ...item, separatorBefore: true } : item)),
+        ]}
+        slim={slim && mode !== 'inspect' && !errorsShown}
         onExpand={() => setSlim(false)}
       />}
       {!phone && commentingLine}
@@ -850,12 +826,11 @@ export function PreviewTabView({ workspace, tabId, target, file, onShowSource, n
           />
         )}
       </div>
-      {consoleOpen && (
-        <PreviewConsole
-          entries={consoleEntries}
-          onSend={onSendText && (() => onSendText(consoleErrorsForChat(consoleEntries.filter((e) => e.level === 'error').map((e) => e.message), target.kind === 'file' ? path.replace(/^\//, '') : displayUrl)))}
-          onClear={() => setConsoleEntries([])}
-          onClose={() => setConsoleOpen(false)}
+      {errorsShown && (
+        <PageErrors
+          errors={errors}
+          onSend={onSendText && (() => onSendText(consoleErrorsForChat(errors, pagePath ?? displayUrl)))}
+          onClose={() => setErrorsOpen(false)}
         />
       )}
       {comments.length > 0 && (

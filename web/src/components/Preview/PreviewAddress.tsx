@@ -136,7 +136,9 @@ export function PreviewAddress({ url, phone, loading, errorCount = 0, onShowErro
         </p>
       )}
       {errorChip && (
-        <ErrorsChip count={errorCount} onOpen={onShowErrors} className={cn('absolute top-1/2 -translate-y-1/2', phone ? 'right-3' : 'right-1.5')} />
+        <span className={cn('absolute top-1/2 flex -translate-y-1/2', phone ? 'right-3' : 'right-1.5')}>
+          <ErrorsChip count={errorCount} onOpen={onShowErrors} />
+        </span>
       )}
       {loading && (
         // Safari's way: a thin sweep along the field's bottom edge.

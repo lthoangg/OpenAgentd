@@ -386,62 +386,39 @@ describe('PreviewTabView', () => {
     expect(design.getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('counts console errors from the page', async () => {
+  it('counts only the errors a page logs, and lists them on a press', async () => {
     const { frameWindow } = await renderView()
-    fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'boom', url: '/', ts: 0 }, { level: 'log', message: 'hi', url: '/', ts: 0 }] })
-    const button = await screen.findByRole('button', { name: 'Console (1 error)' })
-    fireEvent.click(button)
-    // The panel opens on what the chip counted.
-    expect(screen.getByRole('radio', { name: 'Errors 1' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText('boom')).toBeTruthy()
-    expect(screen.queryByText('hi')).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: 'All 2' }))
-    expect(screen.getByText('hi')).toBeTruthy()
-    expect(screen.getByText('boom')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Show \d+ error/ })).toBeNull()
+    fromPage(frameWindow, { type: 'console', entries: [{ level: 'warn', message: 'careful', url: '/', ts: 0 }, { level: 'error', message: 'boom', url: '/', ts: 0 }] })
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 1 error' }))
+    const list = screen.getByRole('region', { name: 'Page errors' })
+    expect(list.textContent).toContain('boom')
+    expect(list.textContent).not.toContain('careful')
+    fireEvent.click(screen.getByRole('button', { name: 'Close errors' }))
+    expect(screen.queryByRole('region', { name: 'Page errors' })).toBeNull()
   })
 
-  it("opens the console from the address bar's error chip, and sends the errors with the page's address to the chat", async () => {
+  it("sends the errors with the page's address to the chat", async () => {
     const onSendText = mock((..._args: unknown[]) => {})
     const { frameWindow } = await renderView(undefined, undefined, undefined, undefined, onSendText)
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
     fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'TypeError: x is undefined', url: '/', ts: 0 }, { level: 'log', message: 'hi', url: '/', ts: 0 }] })
-    fireEvent.click(await screen.findByRole('button', { name: 'Open the console: 1 error' }))
-    fireEvent.click(within(screen.getByRole('region', { name: 'Preview console' })).getByRole('button', { name: 'Send to agent' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 1 error' }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Page errors' })).getByRole('button', { name: 'Send to agent' }))
     expect(onSendText).toHaveBeenCalledWith('The page http://localhost:5173/pricing logged this error:\n\n```text\nTypeError: x is undefined\n```')
   })
 
-  it('opens the console on All when the page logged no error, and filters to warnings', async () => {
+  it('keeps the newest error in view, unless the list was scrolled up', async () => {
     const { frameWindow } = await renderView()
-    fromPage(frameWindow, { type: 'console', entries: [{ level: 'warn', message: 'careful', url: '/', ts: 0 }, { level: 'log', message: 'hi', url: '/', ts: 0 }] })
-    fireEvent.click(await screen.findByRole('button', { name: 'Console' }))
-    expect(screen.getByRole('radio', { name: 'All 2' }).getAttribute('aria-checked')).toBe('true')
-    expect(screen.getByText('hi')).toBeTruthy()
-    fireEvent.click(screen.getByRole('radio', { name: 'Warnings 1' }))
-    expect(screen.getByText('careful')).toBeTruthy()
-    expect(screen.queryByText('hi')).toBeNull()
-    fireEvent.click(screen.getByRole('radio', { name: 'Errors 0' }))
-    expect(screen.getByText('No errors')).toBeTruthy()
-  })
-
-  it('closes the console from its own ×', async () => {
-    await renderView()
-    fireEvent.click(await screen.findByRole('button', { name: 'Console' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Close console' }))
-    expect(screen.queryByRole('region', { name: 'Preview console' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Console' }).getAttribute('aria-pressed')).toBe('false')
-  })
-
-  it('keeps the newest console line in view, unless the list was scrolled up', async () => {
-    const { frameWindow } = await renderView()
-    fireEvent.click(await screen.findByRole('button', { name: 'Console' }))
-    const line = (message: string) => fromPage(frameWindow, { type: 'console', entries: [{ level: 'log', message, url: '/', ts: 0 }] })
+    const line = (message: string) => fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message, url: '/', ts: 0 }] })
     line('one')
-    const list = screen.getByRole('list', { name: 'Console output' })
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 1 error' }))
+    const list = within(screen.getByRole('region', { name: 'Page errors' })).getByRole('list')
     Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 500 })
     Object.defineProperty(list, 'clientHeight', { configurable: true, value: 100 })
     line('two')
     expect(list.scrollTop).toBe(500)
-    // Scrolled up to read an earlier line: new lines no longer move the list.
+    // Scrolled up to read an earlier one: new errors no longer move the list.
     list.scrollTop = 120
     fireEvent.scroll(list)
     Object.defineProperty(list, 'scrollHeight', { configurable: true, value: 900 })
@@ -449,22 +426,16 @@ describe('PreviewTabView', () => {
     expect(list.scrollTop).toBe(120)
   })
 
-  it('starts the console afresh on each new page, as a browser does', async () => {
+  it('starts the errors afresh on each new page, as a browser does', async () => {
     const { frameWindow } = await renderView()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok', doc: 'a' })
     fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'boom', url: '/', ts: 0 }] })
-    // The same page answering hello keeps its output.
+    // The same page answering hello keeps them.
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok', doc: 'a' })
-    expect(await screen.findByRole('button', { name: 'Console (1 error)' })).toBeTruthy()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 1 error' }))
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok', doc: 'b' })
-    expect(await screen.findByRole('button', { name: 'Console' })).toBeTruthy()
-  })
-
-  it('shows an empty state, not a stray line, in a console with no output', async () => {
-    await renderView()
-    fireEvent.click(await screen.findByRole('button', { name: 'Console' }))
-    expect(screen.getByText('No console output yet')).toBeTruthy()
-    expect(screen.getByRole('radio', { name: 'All 0' }).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Page errors' })).toBeNull())
+    expect(screen.queryByRole('button', { name: /^Show \d+ error/ })).toBeNull()
   })
 
   it('names the reload "Refresh" (not Reload), the same word as every Refresh in the canvas', async () => {
@@ -473,7 +444,7 @@ describe('PreviewTabView', () => {
     expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull()
   })
 
-  it('shows its own "Nothing is running" state for a server that is down, with Back, Forward and Comment off', async () => {
+  it('shows its own "Nothing is running" state for a server that is down, with Back and Comment off', async () => {
     const { frameWindow } = await renderView()
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Waiting for localhost:5173', status: 'down' })
     expect(await screen.findByText('Nothing is running on localhost:5173 yet')).toBeTruthy()
@@ -482,7 +453,6 @@ describe('PreviewTabView', () => {
     const back = screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement
     expect(back.disabled).toBe(true)
     expect(back.getAttribute('aria-description')).toBe("Can't go back: nothing is running on localhost:5173 yet")
-    expect((screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Comment (unavailable on this page)' }) as HTMLButtonElement).disabled).toBe(true)
 
     fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
@@ -590,28 +560,22 @@ describe('PreviewTabView', () => {
     expect(screen.getByRole('button', { name: /^Comment on an element/ }).getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('on a phone, folds Console and Open in your browser into a More menu', async () => {
-    isMobile = true
-    const { frameWindow } = await renderView()
-    fromPage(frameWindow, { type: 'console', entries: [{ level: 'error', message: 'boom', url: '/', ts: 0 }] })
-
-    expect(screen.queryByRole('button', { name: /^Console/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Open in your browser' })).toBeNull()
-    expect(screen.getByRole('textbox', { name: 'Preview address' })).toBeTruthy()
-
-    // The address bar's chip counts them; the menu lists the console with its count.
-    expect(screen.getByRole('button', { name: 'Open the console: 1 error' }).textContent).toBe('1 error')
-    fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
-    expect(screen.queryByRole('menuitem', { name: /^Comment/ })).toBeNull()
-    expect(screen.getByRole('menuitem', { name: 'Open in your browser' })).toBeTruthy()
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Console (1 error)' }))
-    expect(screen.getByText('boom')).toBeTruthy()
-
-    // Open, the row says what a tap does now.
-    fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Hide console' }))
-    expect(screen.queryByText('boom')).toBeNull()
-  })
+  for (const phone of [false, true]) {
+    it(`has five controls and the rest in one menu${phone ? ', on a phone too' : ''}`, async () => {
+      isMobile = phone
+      const { frameWindow, commands } = await renderView()
+      fromPage(frameWindow, { type: 'ready', path: '/pricing', title: 'Pricing', status: 'ok' })
+      const bar = document.querySelector('[data-preview-toolbar]') as HTMLElement
+      expect(within(bar).getAllByRole('button').map((button) => button.getAttribute('aria-label')?.split(' ').slice(0, 2).join(' '))).toEqual(['Back', 'Refresh', 'Comment on', 'More preview'])
+      expect(within(bar).getByRole('textbox', { name: 'Preview address' })).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Forward' }))
+      expect(commands).toContainEqual(expect.objectContaining({ type: 'history', dir: 1 }))
+      fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
+      expect(await screen.findByRole('menuitem', { name: 'Open in your browser' })).toBeTruthy()
+      expect(screen.getByRole('menuitemradio', { name: /^Fit the panel/ }).getAttribute('aria-checked')).toBe('true')
+    })
+  }
 
   it("on a phone, shrinks the bar to one line while the page scrolls down, back on scroll up or a tap", async () => {
     isMobile = true
@@ -762,29 +726,9 @@ describe('PreviewTabView', () => {
   it('says a fixed-size frame\'s size under the page', async () => {
     await renderView()
     expect(document.querySelector('[data-frame-caption]')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Device size' }))
-    fireEvent.click(await screen.findByRole('option', { name: /^Phone/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: /^Phone/ }))
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
-  })
-
-  it('on a phone, shows the size button as pressed while a fixed size is chosen', async () => {
-    isMobile = true
-    await renderView()
-    const sizeButton = () => screen.getByRole('button', { name: 'Device size' })
-    // Plain like the tools beside it at the phone's own width; the keycap fill once a size is fixed.
-    expect(sizeButton().className).toContain('bg-transparent!')
-    fireEvent.click(sizeButton())
-    fireEvent.click(await screen.findByRole('option', { name: /^Desktop/ }))
-    await waitFor(() => expect(sizeButton().className).not.toContain('bg-transparent!'))
-    expect(sizeButton().className).toContain('bg-(--bg-key)')
-  })
-
-  it('gives the size label room by the panel\'s width, not the window\'s', async () => {
-    await renderView()
-    const label = Array.from(screen.getByRole('button', { name: 'Device size' }).querySelectorAll('span')).find((span) => span.textContent === 'Fit the panel' && span.children.length === 0) as HTMLElement
-    expect(label.className).toContain('@lg:inline')
-    expect(label.className).not.toContain('sm:inline')
-    expect(label.closest('[data-preview-toolbar]')?.className).toContain('@container')
   })
 
   it('on a phone, puts the address bar at the bottom', async () => {
@@ -799,7 +743,7 @@ describe('PreviewTabView', () => {
     isMobile = true
     await renderView()
     const controls = [
-      screen.getByRole('button', { name: 'Device size' }),
+      screen.getByRole('button', { name: /^Comment/ }),
       screen.getByRole('button', { name: 'More preview actions' }),
       screen.getByRole('button', { name: 'Refresh' }),
     ]
@@ -829,13 +773,11 @@ describe('PreviewTabView', () => {
     expect(address.getAttribute('enterkeyhint')).toBe('go')
   })
 
-  it('says why Back and Forward are disabled, and enables them once the page is ready', async () => {
+  it('says why Back is disabled, and enables it once the page is ready', async () => {
     const { frameWindow } = await renderView()
     const back = screen.getByRole('button', { name: 'Back' }) as HTMLButtonElement
-    const forward = screen.getByRole('button', { name: 'Forward' }) as HTMLButtonElement
     expect(back.disabled).toBe(true)
     expect(back.getAttribute('aria-description')).toBe("Can't go back yet: the page is still loading")
-    expect(forward.getAttribute('aria-description')).toBe("Can't go forward yet: the page is still loading")
 
     // The tooltip says the reason, not just "Back", while the button is disabled.
     const tip = await hoverForTooltip(() => fireEvent.mouseEnter(back.parentElement as HTMLElement))
@@ -1065,8 +1007,10 @@ describe('PreviewTabView', () => {
     })
     expect(iframe.getAttribute('src')).toBe(`${RELAY_ORIGIN}/pricing`)
     expect(invokeMock).toHaveBeenCalledWith('preview_relay_open', { previewId: 'p1', port: 52011 })
-    const openInBrowser = screen.getByRole('button', { name: /Open in your browser/ }) as HTMLButtonElement
-    expect(openInBrowser.disabled).toBe(true)
+    // The relay is this app's own: another browser cannot use it.
+    fireEvent.click(screen.getByRole('button', { name: 'More preview actions' }))
+    expect(await screen.findByRole('menuitem', { name: 'Forward' })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: /Open in your browser/ })).toBeNull()
   })
 
   it('shows why the relay could not open', async () => {

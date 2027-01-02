@@ -720,6 +720,9 @@ fn turn_events_trigger_a_refetch_and_others_do_not() {
     let mut memo = FeedMemo::default();
     assert!(memo.note(&event("session_turn_started", serde_json::json!({"session_id": "a"}))));
     assert!(memo.note(&event("title_update", serde_json::json!({}))));
+    // A command a session waits for started, ended or was stopped: whether
+    // the session still runs changes with no turn event to say so.
+    assert!(memo.note(&event("command_status", serde_json::json!({"session_id": "s1", "activity": "waiting"}))));
     assert!(!memo.note(&event("config_changed", serde_json::json!({}))));
     assert!(!memo.note(&event("desktop_notification", serde_json::json!({"kind": "assistant_done"}))));
     // A subagent ending can finish its lead, but leaves no outcome to keep.

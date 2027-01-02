@@ -424,6 +424,9 @@ impl FeedMemo {
                 true
             }
             "title_update" => true,
+            // A background command started, ended or was stopped: a session
+            // that waits for one runs until then, and no turn may say so.
+            "command_status" => true,
             // Read on a client of the server: whatever finished before is
             // not unread. Clearing the rows already shown is the caller's
             // (`mark_session_read`); nothing on the list changes.

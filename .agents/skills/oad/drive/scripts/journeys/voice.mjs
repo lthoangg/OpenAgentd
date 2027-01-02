@@ -129,8 +129,11 @@ export default async function voice({ page, expect, step, phone, newSessionInDem
     await page.reload() // a page that holds no engine yet
     await newSessionInDemo()
     await talk.click()
-    // Stop shows while the microphone still opens; the clock runs once sound comes in.
-    await expect(page.getByRole("group", { name: "Voice input" })).toContainText("0:01")
+    // The button loads in its place; the wide control waits for the model.
+    await expect(page.getByRole("button", { name: "Cancel, dictation is loading" })).toBeVisible()
+    await expect.poll(() => page.evaluate(() => window.__microphone?.readyState)).toBe("live")
+    await page.waitForTimeout(1000)
+    await expect(page.getByRole("group", { name: "Voice input" })).toHaveCount(0)
     await say("Keep every word of this sentence.")
     await expect(page.getByRole("button", { name: "Finishing the last words" })).toBeVisible({ timeout: 40_000 })
     await expect.poll(() => page.evaluate(() => window.__microphone.readyState)).toBe("ended")
@@ -138,6 +141,17 @@ export default async function voice({ page, expect, step, phone, newSessionInDem
     load()
     await expect(page.getByRole("alert").filter({ hasText: "Your message was cut short" })).toBeVisible({ timeout: 30_000 })
     await expect(box).toHaveValue(/^Keep every word of this sentence\.$/i)
+  })
+
+  await step("a click while the model loads cancels", async () => {
+    await page.keyboard.press("Escape")
+    await box.fill("")
+    await page.reload()
+    await newSessionInDemo()
+    await talk.click()
+    await page.getByRole("button", { name: "Cancel, dictation is loading" }).click()
+    await expect(talk).toBeVisible()
+    await expect(box).toHaveValue("")
   })
 
   await step("a refused microphone says so at the button", async () => {

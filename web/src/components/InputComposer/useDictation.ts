@@ -126,7 +126,7 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
     const mine = speech.current
     const { kind } = latest.current.dictationRun
     if (!mine) return
-    if (kind === 'starting') {
+    if (kind === 'starting' && !mine.session.hasSound()) {
       // Nothing was said yet.
       mine.session.cancel()
       // In one go: ``send`` asks whether a dictation still runs.
@@ -137,8 +137,8 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
       if (delivery) latest.current.send(delivery)
       return
     }
-    if (kind === 'listening') mine.session.finish()
-    if (kind === 'listening' || kind === 'finishing') move({ type: 'finish', send: delivery ?? null })
+    if (kind === 'starting' || kind === 'listening') mine.session.finish()
+    if (kind === 'starting' || kind === 'listening' || kind === 'finishing') move({ type: 'finish', send: delivery ?? null })
   }, [release])
 
   const start = useCallback(async () => {
@@ -223,9 +223,10 @@ export function useDictation({ value, setValue, textareaRef, placeCaret, schedul
   }, [abandon, scheduleResize, setValue])
 
   const toggle = useCallback(() => {
-    if (isDictating(latest.current.dictationRun)) stop()
+    if (latest.current.dictationRun.kind === 'starting') cancel()
+    else if (isDictating(latest.current.dictationRun)) stop()
     else void start()
-  }, [start, stop])
+  }, [cancel, start, stop])
 
   const switchLanguage = useCallback((language: VoiceLanguage) => {
     void import('@/stores/useVoiceStore').then(({ useVoiceStore }) => useVoiceStore.getState().setLanguage(language.code))

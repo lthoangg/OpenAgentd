@@ -287,13 +287,15 @@ stacked chip (below) is 36px: its two lines need it.
   stop" beside it, and a second one stops.
 - **The microphone** (`components/voice/`) turns speech into text on the
   device. A click or ⌘; starts and stops, a hold talks until the release.
-  While it listens it is one round control on the keycap wash, as high as
-  Send and 300px wide: a filled square to stop, the last seconds of the voice
-  as bars (a dot when it hears nothing), the time, then the language as its
-  code, which switches with a click once a second one is added. On a phone
-  the model and the context ring step aside for it, and the "+" becomes ×,
-  which puts the draft back. Words land at the caret:
-  the ones that may still change in the muted tone, settled ones in ink.
+  Until the model is loaded the button stays, with a ring turning around it,
+  and a click cancels; what is said meanwhile is kept. While it listens it is
+  one round control on the keycap wash, as high as Send and 300px wide: a
+  filled square to stop, the last seconds of the voice as bars (a dot when it
+  hears nothing), the time, then the language as its code, which switches with
+  a click once a second one is added. On a phone the model and the context
+  ring step aside for it, and the "+" becomes ×, which puts the draft back.
+  Words land at the caret: the ones that may still change in the muted tone,
+  settled ones in ink.
   Escape puts the draft back, ⌘Z right after takes the dictation back, and
   Send waits for the last words. The first use and every failure open a card
   at the button (a bottom sheet on a phone), never a toast.

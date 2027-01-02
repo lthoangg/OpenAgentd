@@ -6,15 +6,16 @@ import type { DictationEvents } from '@/lib/voice/dictation'
 
 const list = (text: string) => text.split(' ').filter(Boolean).map((word) => ({ text: word, join: false }))
 
-interface Session { events: DictationEvents; language: string; segment: number; log: string[] }
+interface Session { events: DictationEvents; language: string; segment: number; log: string[]; sound: boolean }
 let session: Session | null = null
 let segments = 0
 mock.module('@/lib/voice/dictation', () => ({
   startDictation: ({ language, events }: { language: { code: string }; events: DictationEvents }) => {
-    const mine: Session = { events, language: language.code, segment: ++segments, log: [] }
+    const mine: Session = { events, language: language.code, segment: ++segments, log: [], sound: false }
     session = mine
     return {
       segment: () => mine.segment,
+      hasSound: () => mine.sound,
       next: (next: { code: string }) => { mine.segment = ++segments; mine.language = next.code; mine.log.push(`next ${next.code}`) },
       finish: () => mine.log.push('finish'),
       cancel: () => mine.log.push('cancel'),
@@ -192,6 +193,14 @@ describe('on a phone', () => {
     Reflect.deleteProperty(document, 'hidden')
   })
 
+  it('keeps the run controls and the "+" while the model still loads', async () => {
+    render(<InputComposer onSubmit={() => {}} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Talk' }))
+    await screen.findByRole('button', { name: 'Cancel, dictation is loading' })
+    expect(screen.getByRole('button', { name: 'Attach file' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Cancel and put the text back' })).toBeNull()
+  })
+
   it('gives the microphone the run controls\' room, and the "+" becomes the way back', async () => {
     render(<InputComposer onSubmit={() => {}} deck={<button type="button">gpt-6.1</button>} deckEnd={<span>12%</span>} />)
     type('Keep this')
@@ -233,6 +242,47 @@ describe('on a phone', () => {
     background(true)
     await act(async () => session!.events.onLive())
     await waitFor(() => expect(session!.log).toEqual(['finish']), { timeout: 2000 })
+  })
+})
+
+describe('while the model still loads', () => {
+  const press = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Talk' }))
+    await waitFor(() => expect(session).not.toBeNull())
+    return screen.findByRole('button', { name: 'Cancel, dictation is loading' })
+  }
+
+  it('shows the button loading, not the listening control, and everything else stays', async () => {
+    render(<InputComposer onSubmit={() => {}} />)
+    expect((await press()).getAttribute('aria-busy')).toBe('true')
+    expect(screen.queryByRole('group', { name: 'Voice input' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Attach file' })).toBeTruthy()
+    await act(async () => session!.events.onLive())
+    expect(await screen.findByRole('group', { name: 'Voice input' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /loading/ })).toBeNull()
+  })
+
+  it('is cancelled by a second click', async () => {
+    render(<InputComposer onSubmit={() => {}} />)
+    const button = await press()
+    session!.sound = true
+    fireEvent.click(button)
+    expect(session!.log).toEqual(['cancel'])
+    expect(screen.getByRole('button', { name: 'Talk' })).toBeTruthy()
+  })
+
+  it('writes what was said when a held button is let go, without the control', async () => {
+    render(<InputComposer onSubmit={() => {}} />)
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Talk' }), { button: 0 })
+    await waitFor(() => expect(session).not.toBeNull())
+    session!.sound = true
+    act(() => { window.dispatchEvent(new Event('pointerup')) })
+    expect(session!.log).toEqual(['finish'])
+    expect(screen.getByRole('button', { name: 'Finishing the last words' })).toBeTruthy()
+    expect(screen.queryByRole('group', { name: 'Voice input' })).toBeNull()
+    await hear('Run it.', '', { final: true })
+    await done()
+    expect(box().value).toBe('Run it.')
   })
 })
 

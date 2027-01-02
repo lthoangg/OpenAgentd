@@ -31,7 +31,7 @@ const MAX_WAITING = 375
 const LAST_PIECE_MS = 250
 
 export interface DictationEvents {
-  /** Sound comes in: the microphone is on. */
+  /** Sound comes in and the model is loaded: what is said now is written at once. */
   onLive: () => void
   onHeard: (heard: SegmentHeard) => void
   /** Loudness, 0 to 1, about 12 times a second. */
@@ -49,6 +49,8 @@ export interface Dictation {
   /** The segment words are taken from now. */
   segment: () => number
   next: (language: VoiceLanguage) => void
+  /** Sound came in, maybe before the model was loaded: a stop has words to write. */
+  hasSound: () => boolean
   /** Microphone off; the last words follow, then ``onDone`` (``onFail`` when a slow model cut them short). */
   finish: () => void
   /** Microphone off, and nothing more is reported. */
@@ -209,6 +211,8 @@ export function startDictation({ language, microphone, events }: {
   let mic: Microphone | null = null
   let quiet: ReturnType<typeof setTimeout> | undefined
   let deaf: ReturnType<typeof setTimeout> | undefined
+  let sounding = false
+  let modelReady = false
   let live = false
   let lastText = ''
 
@@ -233,6 +237,13 @@ export function startDictation({ language, microphone, events }: {
   const stillSpeaking = () => {
     clearTimeout(quiet)
     quiet = setTimeout(() => { if (!over && !finishing) events.onQuiet() }, QUIET_MS)
+  }
+
+  const goLive = () => {
+    if (live || finishing || !sounding || !modelReady) return
+    live = true
+    stillSpeaking()
+    events.onLive()
   }
 
   const expectSound = () => {
@@ -278,8 +289,13 @@ export function startDictation({ language, microphone, events }: {
       fail('engine', data.message)
       return
     }
-    // The last words of a dictation cancelled just before this one.
+    // From a dictation cancelled just before this one.
     if (data.segment < first) return
+    if (data.type === 'ready') {
+      modelReady = true
+      goLive()
+      return
+    }
     const text = [...data.heard.settled, ...data.heard.open].map((word) => word.text).join(' ')
     if (text !== lastText) stillSpeaking()
     lastText = text
@@ -297,11 +313,8 @@ export function startDictation({ language, microphone, events }: {
     if (over || drained) return
     if (!finishing) {
       expectSound()
-      if (!live) {
-        live = true
-        stillSpeaking()
-        events.onLive()
-      }
+      sounding = true
+      goLive()
       events.onLevel(shownLevel(level))
     }
     if (ready) post(engine, { type: 'audio', segment, pcm }, [pcm.buffer])
@@ -322,6 +335,7 @@ export function startDictation({ language, microphone, events }: {
 
   return {
     segment: () => segment,
+    hasSound: () => sounding,
     next(spoken) {
       if (over || finishing) return
       if (ready) post(engine, { type: 'finish', segment })

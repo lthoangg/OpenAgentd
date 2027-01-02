@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 
-import { DICTATION_OFF, dictationMachine, isDictating, type DictationState } from '@/lib/voice/dictation-state'
+import { DICTATION_OFF, dictationMachine, isDictating, showsListening, type DictationState } from '@/lib/voice/dictation-state'
 
 const { transition, can } = dictationMachine
 const listening: DictationState = { kind: 'listening', since: 5 }
@@ -20,6 +20,12 @@ describe('a dictation', () => {
     const sending = transition(finishing, { type: 'finish', send: 'steer' })
     expect(sending).toMatchObject({ send: 'steer' })
     expect(transition(sending, { type: 'finish', send: null })).toMatchObject({ send: 'steer' })
+  })
+
+  it('shows the listening control only once it listened', () => {
+    const early = transition({ kind: 'starting' }, { type: 'finish', send: null })
+    expect(early).toEqual({ kind: 'finishing', since: null, send: null })
+    expect([{ kind: 'starting' } as const, early, listening, transition(listening, { type: 'finish', send: null }), DICTATION_OFF].map(showsListening)).toEqual([false, false, true, true, false])
   })
 
   it('cannot start twice or finish what is off', () => {

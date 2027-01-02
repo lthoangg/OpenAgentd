@@ -12,6 +12,8 @@ export type ToEngine =
   | { type: 'cancel' }
 
 export type FromEngine =
+  /** The model is in and the segment takes audio. */
+  | { type: 'ready'; segment: number }
   | { type: 'heard'; segment: number; heard: Heard; final: boolean }
   | { type: 'failed'; message: string }
 
@@ -32,6 +34,7 @@ async function handle(message: ToEngine): Promise<void> {
       current?.segment.free()
       current = null
       current = { id: message.segment, segment: engine.start(message.language) }
+      send({ type: 'ready', segment: message.segment })
       return
     case 'audio': {
       if (current?.id !== message.segment) return

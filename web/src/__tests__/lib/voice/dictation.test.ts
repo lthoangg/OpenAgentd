@@ -38,7 +38,11 @@ const replaced = {
   Worker: class {
     set onmessage(listener: typeof fromEngine) { fromEngine = listener }
     onerror = null
-    postMessage(message: ToEngine) { sent.push(message) }
+    postMessage(message: ToEngine) {
+      sent.push(message)
+      // The worker answers in its own time, once the model before it is in.
+      if (message.type === 'start') queueMicrotask(() => fromEngine?.({ data: { type: 'ready', segment: message.segment } }))
+    }
     terminate() {}
   },
   AudioContext: class {
@@ -202,7 +206,22 @@ describe('a model that loads slowly', () => {
     await settle()
     expect(told()).toEqual(['start', 1280, 1280, 256, 'finish'])
     answer(dictation.segment())
-    expect(log).toEqual(['live', 'heard', 'done'])
+    expect(log).toEqual(['heard', 'done'])
+  })
+
+  it('listens only once the model is in, and keeps the sound from before', async () => {
+    const { log, dictation } = await talk()
+    expect(dictation.hasSound()).toBe(false)
+    sound()
+    sound()
+    expect([log, dictation.hasSound()]).toEqual([[], true])
+    loadModel?.()
+    await settle()
+    expect(log).toEqual(['live'])
+    expect(told()).toEqual(['start', 1280, 1280])
+    sound()
+    expect(log).toEqual(['live'])
+    dictation.cancel()
   })
 
   it('does not finish before the last piece when it loads while the microphone stops', async () => {
@@ -232,7 +251,7 @@ describe('a model that loads slowly', () => {
   it('stops the microphone when the wait is full, writes what was kept and says it is not all', async () => {
     const { log, dictation } = await talk()
     for (let i = 0; i < 375; i++) { clock.tick(80); sound() }
-    expect(log).toEqual(['live', 'quiet'])
+    expect(log).toEqual(['quiet'])
     await flushed(256)
     expect(closed).toBe(1)
     loadModel?.()
@@ -240,6 +259,6 @@ describe('a model that loads slowly', () => {
     expect(told().length).toBe(378)
     expect(told().slice(-2)).toEqual([256, 'finish'])
     answer(dictation.segment())
-    expect(log).toEqual(['live', 'quiet', 'heard', 'fail:slow-model'])
+    expect(log).toEqual(['quiet', 'heard', 'fail:slow-model'])
   })
 })

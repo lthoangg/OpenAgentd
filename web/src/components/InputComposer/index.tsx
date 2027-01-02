@@ -35,7 +35,7 @@ import { useComposerHandle, type ComposerSubmission } from './handle'
 import { useStopKey } from './useStopKey'
 import { useDictation } from './useDictation'
 import { VoiceButton } from '../voice/VoiceButton'
-import { isDictating } from '@/lib/voice/dictation-state'
+import { isDictating, showsListening } from '@/lib/voice/dictation-state'
 import type { StopKind } from '@/stores/useAgentStore/run-state'
 import { isImeComposing } from '@/lib/keyboard/chord'
 
@@ -573,7 +573,7 @@ export const InputComposer = forwardRef<InputComposerHandle, InputComposerProps>
   const isPhone = useIsPhone()
   // A phone gives the microphone the run controls' room, and has no Escape:
   // the "+" is the way out, back to the draft as it was.
-  const talking = isPhone && isDictating(dictation.state)
+  const talking = isPhone && showsListening(dictation.state)
   const plusEl = talking ? (
     <button
       type="button"

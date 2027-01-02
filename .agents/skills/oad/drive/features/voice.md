@@ -7,7 +7,8 @@ this device and writes it into the message box as it is spoken.
 
 - The first use opens a card with English, Vietnamese and the device's own
   language, their sizes and a download each. Nothing downloads before a click.
-- While the microphone is on, the button is a wide control: a square to stop,
+- Until the model is loaded a ring turns around the microphone, and a click
+  cancels; what is said meanwhile is kept. Then the button is a wide control: a square to stop,
   the last seconds of the voice, the time and the language, which switches
   with a click. On a phone the model and the context ring step aside.
 - Words the engine may still change are muted; settled ones are ink. A new

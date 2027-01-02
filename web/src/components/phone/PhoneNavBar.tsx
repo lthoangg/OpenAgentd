@@ -80,15 +80,8 @@ function PhoneBackButton({ label, onBack }: { label: string; onBack: () => void 
       onClick={onBack}
       label={`Back to ${label}`}
       data-phone-back=""
-      // A bare glyph on both (user request): the bar stays clear for the
-      // title; the button's name still says where it goes.
-      className={android ? undefined : 'justify-start'}
     >
-      {android ? (
-        <ArrowLeft aria-hidden="true" />
-      ) : (
-        <ChevronLeft aria-hidden="true" className="-ml-1" />
-      )}
+      {android ? <ArrowLeft aria-hidden="true" /> : <ChevronLeft aria-hidden="true" />}
     </PhoneBarButton>
   )
 }

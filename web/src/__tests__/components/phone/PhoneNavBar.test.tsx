@@ -20,6 +20,10 @@ describe('PhoneNavBar', () => {
     render(<PhoneNavBar title="Fix the build" subtitle="openagentd" back={{ label: 'Sessions', onBack }} trailing={<button type="button">Review</button>} />)
     const back = screen.getByRole('button', { name: 'Back to Sessions' })
     expect(back.textContent).toBe('')
+    // The glyph sits in the middle of the 44px target, same as the other bar buttons.
+    expect(back.className).toContain('justify-center')
+    expect(back.className).not.toContain('justify-start')
+    expect(back.querySelector('svg')?.getAttribute('class') ?? '').not.toContain('-ml-')
     fireEvent.click(back)
     expect(onBack).toHaveBeenCalledTimes(1)
     const bar = document.querySelector('[data-phone-nav-bar]') as HTMLElement
@@ -39,6 +43,8 @@ describe('PhoneNavBar', () => {
     render(<PhoneNavBar title="Fix the build" back={{ label: 'Sessions', onBack: () => {} }} />)
     const back = screen.getByRole('button', { name: 'Back to Sessions' })
     expect(back.textContent).toBe('')
+    expect(back.className).toContain('justify-center')
+    expect(back.querySelector('svg')?.getAttribute('class') ?? '').not.toContain('-ml-')
     const bar = document.querySelector('[data-phone-nav-bar]') as HTMLElement
     expect(bar.className).toContain('flex')
     expect(bar.className).not.toContain('grid')

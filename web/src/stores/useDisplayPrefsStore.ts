@@ -18,10 +18,6 @@
  * ``public/theme-init.js`` applies the saved size before paint. On iOS the
  * system text size (Dynamic Type) scales the root on top of it.
  *
- * ``previewOpen``: where a page the agent opens with its ``preview`` tool
- * goes. ``panel`` opens it in the canvas as the call finishes;
- * ``click`` leaves it to the tool row's Open button.
- *
  * ``diffLayout``: a diff tab's layout on desktop, ``unified`` or ``split``
  * (side by side, which falls back to unified in a narrow panel).
  *
@@ -43,7 +39,6 @@ export const DISPLAY_PREFS_STORAGE_KEY = 'oa.display.v1'
 
 export type TranscriptStyle = 'detailed' | 'reader'
 export type TextSize = 'compact' | 'default' | 'large'
-export type PreviewOpen = 'panel' | 'click'
 export type DiffLayout = 'unified' | 'split'
 export type ChatWidth = 'standard' | 'full'
 
@@ -52,7 +47,6 @@ const NEW_INSTALL_TRANSCRIPT_STYLE: TranscriptStyle = 'reader'
 /** What every install showed before Simple became the start: kept for those. */
 const EXISTING_INSTALL_TRANSCRIPT_STYLE: TranscriptStyle = 'detailed'
 const DEFAULT_TEXT_SIZE: TextSize = 'default'
-const DEFAULT_PREVIEW_OPEN: PreviewOpen = 'panel'
 const DEFAULT_DIFF_LAYOUT: DiffLayout = 'unified'
 const DEFAULT_CHAT_WIDTH: ChatWidth = 'standard'
 /** New-session screens that show the line of keys before it stops. */
@@ -67,11 +61,6 @@ export const TEXT_SIZES: readonly { value: TextSize; label: string }[] = [
   { value: 'compact', label: 'Compact' },
   { value: 'default', label: 'Default' },
   { value: 'large', label: 'Large' },
-]
-
-export const PREVIEW_OPENS: readonly { value: PreviewOpen; label: string }[] = [
-  { value: 'panel', label: 'Automatically' },
-  { value: 'click', label: 'When I choose' },
 ]
 
 export const CHAT_WIDTHS: readonly { value: ChatWidth; label: string }[] = [
@@ -100,8 +89,6 @@ interface DisplayPrefsState {
   /** Detailed ⇄ reader; reads the current style at call time. */
   toggleTranscriptStyle: () => void
   setTextSize: (size: TextSize) => void
-  previewOpen: PreviewOpen
-  setPreviewOpen: (where: PreviewOpen) => void
   diffLayout: DiffLayout
   setDiffLayout: (layout: DiffLayout) => void
   chatWidth: ChatWidth
@@ -119,10 +106,6 @@ function isTranscriptStyle(value: unknown): value is TranscriptStyle {
 
 function isTextSize(value: unknown): value is TextSize {
   return TEXT_SIZES.some((size) => size.value === value)
-}
-
-function isPreviewOpen(value: unknown): value is PreviewOpen {
-  return PREVIEW_OPENS.some((where) => where.value === value)
 }
 
 function isDiffLayout(value: unknown): value is DiffLayout {
@@ -151,8 +134,6 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
         else withViewTransition(() => applyTextSize(size))
         set({ textSize: size })
       },
-      previewOpen: DEFAULT_PREVIEW_OPEN,
-      setPreviewOpen: (where) => set({ previewOpen: where }),
       diffLayout: DEFAULT_DIFF_LAYOUT,
       setDiffLayout: (layout) => set({ diffLayout: layout }),
       chatWidth: DEFAULT_CHAT_WIDTH,
@@ -164,12 +145,12 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
     {
       name: DISPLAY_PREFS_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, chatWidth, keyHintViews }) => ({ transcriptStyle, detailSeeded, textSize, previewOpen, diffLayout, chatWidth, keyHintViews }),
+      partialize: ({ transcriptStyle, detailSeeded, textSize, diffLayout, chatWidth, keyHintViews }) => ({ transcriptStyle, detailSeeded, textSize, diffLayout, chatWidth, keyHintViews }),
       // Stored without a schema: an unknown value from another build reads
       // as the default rather than as a transcript that renders nothing.
       // Only known keys are kept, which drops v3.18.0's `newSessionComposer`.
       merge: (persisted, current) => {
-        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; previewOpen?: unknown; diffLayout?: unknown; chatWidth?: unknown; keyHintViews?: unknown } | undefined
+        const stored = persisted as { transcriptStyle?: unknown; detailSeeded?: unknown; textSize?: unknown; diffLayout?: unknown; chatWidth?: unknown; keyHintViews?: unknown } | undefined
         const style = stored?.transcriptStyle
         const size = stored?.textSize
         // Nothing stored: a new install, or one that never changed a display
@@ -184,7 +165,6 @@ export const useDisplayPrefsStore = create<DisplayPrefsState>()(
           ...current,
           ...detail,
           textSize: isTextSize(size) ? size : DEFAULT_TEXT_SIZE,
-          previewOpen: isPreviewOpen(stored?.previewOpen) ? stored.previewOpen : DEFAULT_PREVIEW_OPEN,
           diffLayout: isDiffLayout(stored?.diffLayout) ? stored.diffLayout : DEFAULT_DIFF_LAYOUT,
           chatWidth: isChatWidth(stored?.chatWidth) ? stored.chatWidth : DEFAULT_CHAT_WIDTH,
           keyHintViews: typeof stored?.keyHintViews === 'number' && stored.keyHintViews >= 0 ? Math.min(Math.floor(stored.keyHintViews), KEY_HINT_VIEWS) : 0,

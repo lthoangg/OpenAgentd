@@ -23,13 +23,14 @@ import { isMobileApp } from '@/lib/mobile-app'
 import { isAccountBridgeUrl } from '@/lib/app-backend'
 import { MOBILE_QUERY } from '@/hooks/use-mobile'
 
-/** A screen size the agent asks a page to be laid out at (`preview` open's `device`). */
-export type AgentDevice = 'phone' | 'tablet' | 'desktop'
-/** Which way up the agent asks for its `device` (`preview` open's `orientation`); none: the device's own. */
-export type AgentOrientation = 'portrait' | 'landscape'
+/** What a preview shows: a local dev server URL or a workspace file. */
+export type PreviewTarget = { kind: 'url'; url: string } | { kind: 'file'; path: string }
 
-/** What a preview tab shows: a local dev server URL or a workspace file, at the agent's `device` size when it asked for one. */
-export type PreviewTarget = ({ kind: 'url'; url: string } | { kind: 'file'; path: string }) & { device?: AgentDevice; orientation?: AgentOrientation }
+/** The screen size the agent laid its page out at (`preview` open's `device` and `orientation`). */
+export interface AgentPageSize {
+  device?: 'phone' | 'tablet' | 'desktop'
+  orientation?: 'portrait' | 'landscape'
+}
 
 export interface PreviewInfo {
   id: string
@@ -48,7 +49,7 @@ export interface PreviewInfo {
   /** Whose page it is. Missing from a server whose agent shares the human's page. */
   audience?: 'human' | 'agent'
   /** What the agent opened here and still uses, or null (see `listAgentPages`). */
-  agent_page?: PreviewTarget | null
+  agent_page?: (PreviewTarget & AgentPageSize) | null
   /** Changes when the agent's page must be loaded anew: it no longer answered. */
   agent_load?: number
 }
@@ -234,7 +235,7 @@ export interface AgentPage {
   previewId: string
   /** Where this device loads it from. */
   src: string
-  target: PreviewTarget
+  target: PreviewTarget & AgentPageSize
   /** Another value loads the page anew (`PreviewInfo.agent_load`). */
   load: number
   /** The human's Preview tab may show the same page (a server from before the two were apart). */

@@ -62,8 +62,6 @@ export type PageMessage =
   | { type: 'select'; element: ElementDescriptor }
   | { type: 'console'; entries: PreviewConsoleEntry[] }
   | { type: 'mode'; mode: InspectMode }
-  /** The agent ran a command in the page (snapshot, click, …). */
-  | { type: 'agent'; action: string }
   /** A dock shortcut pressed while focus was in the page. */
   | { type: 'shortcut'; name: 'toggle-design' | 'close-tab' }
   /**
@@ -165,8 +163,6 @@ function parsePageData(data: unknown): PageMessage | null {
       return { type: 'console', entries: parseEntries(data.entries) }
     case 'mode':
       return { type: 'mode', mode: data.mode === 'inspect' ? 'inspect' : 'browse' }
-    case 'agent':
-      return typeof data.action === 'string' && data.action ? { type: 'agent', action: data.action.slice(0, 40) } : null
     case 'shortcut':
       return data.name === 'toggle-design' || data.name === 'close-tab' ? { type: 'shortcut', name: data.name } : null
     case 'relay-error':

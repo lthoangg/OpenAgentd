@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils'
 import { usePlatform } from '@/hooks/use-platform'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { WORKSPACE_TREE_STALE_MS, workspaceFileListQueryOptions } from '@/queries/workspace-files'
-import { type DevicePreset, agentDevicePreset, agentRotated, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
+import { type DevicePreset, deviceLabel, devicePreset, fitScale, frameCaption, frameSize } from './devices'
 import { chatMentionedPages } from './preview-mentions'
 import { RECOVERY_IDLE, isCurrentRecovery, previewRecoveryMachine } from './preview-recovery-state'
 import { type ComposerAnchor, PreviewCommentComposer, PreviewCommentList } from './PreviewComments'
@@ -68,8 +68,6 @@ const RECOVER_GRACE_MS = 2500
 const RECOVER_RETRY_MS = 1500
 /** A coming back that has not settled by then is given up, so the next one can try. */
 const RECOVER_DEADLINE_MS = 20_000
-/** How long the toolbar shows the agent's activity after its last command. */
-const AGENT_ACTIVITY_MS = 4000
 /** The loading bar gives up after this: a link that turned into a download never loads. */
 const LOADING_CAP_MS = 20_000
 /** Room under a framed page for the line that says its size. */
@@ -162,22 +160,12 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
   const [mode, setMode] = useState<InspectMode>('browse')
   const [deviceId, setDeviceId] = useState<DevicePreset['id']>('responsive')
   const [rotated, setRotated] = useState(false)
-  // The agent asked for this page at a screen size: show it at that size, that way up.
-  useEffect(() => {
-    const asked = agentDevicePreset(target.device)
-    if (!asked) return
-    setDeviceId(asked.id)
-    setRotated(agentRotated(target.device, target.orientation))
-  }, [target.device, target.orientation, navKey])
   const [consoleEntries, setConsoleEntries] = useState<PreviewConsoleEntry[]>([])
   const [consoleOpen, setConsoleOpen] = useState(false)
   // The page scrolled down: a phone's bar shrinks to one line until it scrolls up or is tapped.
   const [slim, setSlim] = useState(false)
   const [comments, setComments] = useState<PreviewComment[]>([])
   const [draft, setDraft] = useState<{ element: ElementDescriptor; anchor: ComposerAnchor } | null>(null)
-  // The agent's latest command in this page, shown briefly in the toolbar.
-  const [agentAction, setAgentAction] = useState<string | null>(null)
-  const agentTimerRef = useRef<number | null>(null)
   // Latest Comment toggle, for the shortcut listeners below.
   const toggleDesignRef = useRef<() => void>(() => {})
   const activeRef = useRef(active)
@@ -371,23 +359,11 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
           movePage({ type: 'relayError' })
           setError(message.message)
           break
-        case 'agent':
-          setAgentAction(message.action)
-          if (agentTimerRef.current !== null) window.clearTimeout(agentTimerRef.current)
-          agentTimerRef.current = window.setTimeout(() => {
-            agentTimerRef.current = null
-            setAgentAction(null)
-          }, AGENT_ACTIVITY_MS)
-          break
       }
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
   }, [info, workspace, tabId, movePage])
-
-  useEffect(() => () => {
-    if (agentTimerRef.current !== null) window.clearTimeout(agentTimerRef.current)
-  }, [])
 
   // ── Coming back ──────────────────────────────────────────────────────────
   // While the app was in the background (a phone suspends it, a laptop
@@ -737,7 +713,6 @@ export function PreviewTabView({ workspace, tabId, target, navKey, onPreviewId, 
         mentioned={() => chatMentionedPages(workspace)}
         onSubmit={submitUrl}
         onEdit={() => setAddressError(null)}
-        agentAction={agentAction}
         deviceId={deviceId}
         onDevice={setDeviceId}
         fixedSize={Boolean(size)}

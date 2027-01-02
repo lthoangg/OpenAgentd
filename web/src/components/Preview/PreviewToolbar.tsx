@@ -19,7 +19,6 @@ import {
   SquareTerminal,
 } from 'lucide-react'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { Dropdown, DropdownItem } from '@/components/ui/menu/dropdown'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/utils'
@@ -48,8 +47,6 @@ export interface PreviewToolbarProps {
   mentioned: () => string[]
   onSubmit: (raw: string) => void
   onEdit: () => void
-  /** The agent's latest command in this page, shown briefly. */
-  agentAction: string | null
   deviceId: DevicePreset['id']
   onDevice: (id: DevicePreset['id']) => void
   /** A fixed size is chosen (not Responsive). */
@@ -131,12 +128,6 @@ export function PreviewToolbar(props: PreviewToolbarProps) {
         onSubmit={props.onSubmit}
         onEdit={props.onEdit}
       />
-      {props.agentAction && (
-        <Chip role="status" title={`The agent is using this page (${props.agentAction})`}>
-          Agent
-          <span className="sr-only"> is using this page: {props.agentAction}</span>
-        </Chip>
-      )}
       <Dropdown
         aria-label="Device size"
         value={props.deviceId}

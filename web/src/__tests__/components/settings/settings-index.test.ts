@@ -30,9 +30,6 @@ describe('searchSettings', () => {
     for (const query of ['detail', 'simple', 'full', 'reader', 'detailed', 'transcript']) {
       expect(labelsFor(query)).toContain('setting:chat:Detail')
     }
-    for (const query of ['previews', 'manually', 'canvas', 'automatically']) {
-      expect(labelsFor(query)).toContain('setting:chat:Open the Preview tab')
-    }
   })
 
   it('finds the account rotation under Models', () => {

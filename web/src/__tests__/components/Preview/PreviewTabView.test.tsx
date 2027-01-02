@@ -767,17 +767,6 @@ describe('PreviewTabView', () => {
     await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
   })
 
-  it('shows a page the agent opened at a phone size at that size', async () => {
-    await renderView({ kind: 'url', url: 'http://localhost:5173/pricing', device: 'phone' })
-    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('390 × 844'))
-  })
-
-  it('shows a page the agent opened in landscape on its side', async () => {
-    await renderView({ kind: 'url', url: 'http://localhost:5173/pricing', device: 'phone', orientation: 'landscape' })
-    await waitFor(() => expect(document.querySelector('[data-frame-caption]')?.textContent).toBe('844 × 390'))
-    expect(screen.getByRole('button', { name: 'Rotate' }).getAttribute('aria-pressed')).toBe('true')
-  })
-
   it('on a phone, shows the size button as pressed while a fixed size is chosen', async () => {
     isMobile = true
     await renderView()
@@ -903,15 +892,6 @@ describe('PreviewTabView', () => {
     act(() => timers.skip(800))
     expect(await screen.findByText(/did not load the OpenAgentd page script/, undefined, { timeout: 2000 })).toBeTruthy()
     expect((screen.getByRole('button', { name: /^Comment/ }) as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('shows when the agent is using the page', async () => {
-    const { frameWindow } = await renderView()
-    expect(screen.queryByRole('status', { name: /agent/i })).toBeNull()
-    fromPage(frameWindow, { type: 'agent', action: 'click' }, 'http://evil.example')
-    expect(screen.queryByText(/is using this page/)).toBeNull()
-    fromPage(frameWindow, { type: 'agent', action: 'click' })
-    expect(screen.getByText('is using this page: click')).toBeTruthy()
   })
 
   it('takes back feedback removed from the composer into its comment list', async () => {

@@ -12,11 +12,10 @@
  * accepted only from window.parent, and only when the parent is the top
  * window (the dock), so frames nested inside the page stay passive.
  *
- * Page -> dock also carries `agent` while the agent drives the page: the
- * script long-polls AGENT_PATH on its own origin for the agent's commands
- * (snapshot, click, fill, press, scroll, navigate, wait, inspect) and
- * posts each result back there. A virtual cursor in the overlay glides to
- * each element the agent acts on, so the user can follow along.
+ * The script also long-polls AGENT_PATH on its own origin for the agent's
+ * commands (snapshot, click, fill, press, scroll, navigate, wait, inspect)
+ * and posts each result back there. Only the agent's own copy of a page is
+ * ever sent any, and nobody sees that one.
  */
 (function () {
   'use strict';
@@ -491,8 +490,6 @@
   var box = null;
   var label = null;
   var pinLayer = null;
-  var cursor = null;
-  var cursorLabel = null;
 
   function ensureOverlay() {
     if (overlayHost && overlayHost.isConnected) return;
@@ -505,34 +502,16 @@
       // OpenAgentd Paper tokens: Signal Blue for interaction, Bark for pins.
       '.box{position:fixed;display:none;border:1.5px solid #5AA8E2;background:rgba(90,168,226,.12);border-radius:2px;box-sizing:border-box}' +
       '.label{position:fixed;display:none;font:11px/1.4 ui-monospace,monospace;color:#FFFDF7;background:#174A73;padding:1px 5px;border-radius:3px;white-space:nowrap}' +
-      '.pin{position:fixed;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#3F3429;color:#FFFDF7;font:600 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:translate(-40%,-40%)}' +
-      // The agent's cursor: its tip is the element's center.
-      '.cursor{position:fixed;left:0;top:0;opacity:0;transition:opacity .2s ease;will-change:transform}' +
-      '.cursor.on{opacity:1}' +
-      '.cursor svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}' +
-      '.cursor-label{position:absolute;left:15px;top:19px;font:600 11px/1.4 system-ui,sans-serif;color:#FFFDF7;background:#174A73;padding:1px 7px;border-radius:9px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.25)}' +
-      '.ripple{position:fixed;width:28px;height:28px;margin:-14px 0 0 -14px;box-sizing:border-box;border:2px solid #5AA8E2;border-radius:50%;animation:oad-ripple .4s ease-out forwards}' +
-      '@keyframes oad-ripple{from{transform:scale(.3);opacity:.9}to{transform:scale(1.5);opacity:0}}' +
-      '@media (prefers-reduced-motion: reduce){.cursor{transition:none!important}.ripple{display:none}}';
+      '.pin{position:fixed;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#3F3429;color:#FFFDF7;font:600 11px/18px system-ui,sans-serif;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.3);transform:translate(-40%,-40%)}';
     box = doc.createElement('div');
     box.className = 'box';
     label = doc.createElement('div');
     label.className = 'label';
     pinLayer = doc.createElement('div');
-    cursor = doc.createElement('div');
-    cursor.className = 'cursor';
-    cursor.innerHTML =
-      '<svg width="18" height="22" viewBox="0 0 18 22" aria-hidden="true"><path d="M1.5 1.5v15.2l4-3.6 2.9 6.6 2.9-1.3-2.9-6.5h5.4z" fill="#5AA8E2" stroke="#FFFDF7" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-    cursorLabel = doc.createElement('div');
-    cursorLabel.className = 'cursor-label';
-    cursor.appendChild(cursorLabel);
-    // A new overlay starts without a cursor on screen.
-    cursorShown = false;
     root.appendChild(style);
     root.appendChild(box);
     root.appendChild(label);
     root.appendChild(pinLayer);
-    root.appendChild(cursor);
     (doc.documentElement || doc.body).appendChild(overlayHost);
   }
 
@@ -584,73 +563,6 @@
         setTimeout(check, 100);
       })();
     });
-  }
-
-  // ── Agent cursor ──────────────────────────────────────────────────────
-
-  var cursorMoveMs = 320;
-  var cursorIdleMs = 4000;
-  var cursorShown = false;
-  var cursorPos = null;
-  var cursorHideTimer = null;
-
-  function reducedMotion() {
-    try {
-      return !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function placeCursor(x, y) {
-    // The arrow's tip sits 1.5px into the SVG.
-    cursor.style.transform = 'translate(' + (x - 1.5) + 'px,' + (y - 1.5) + 'px)';
-  }
-
-  function hideCursor() {
-    cursorHideTimer = null;
-    cursorShown = false;
-    if (cursor) cursor.classList.remove('on');
-  }
-
-  function scheduleCursorHide() {
-    if (cursorHideTimer !== null) clearTimeout(cursorHideTimer);
-    cursorHideTimer = setTimeout(hideCursor, cursorIdleMs);
-  }
-
-  /** Glide the cursor to (x, y) with `text` beside it; resolves on arrival. */
-  function moveCursor(x, y, text) {
-    ensureOverlay();
-    var ms = reducedMotion() ? 0 : cursorMoveMs;
-    if (!cursorShown) {
-      // Appear where it was last, or mid-screen the first time, then glide.
-      var start = cursorPos || { x: w.innerWidth / 2, y: w.innerHeight / 2 };
-      cursor.style.transition = 'none';
-      placeCursor(start.x, start.y);
-      void cursor.offsetWidth;
-      cursorShown = true;
-    }
-    cursor.style.transition = 'transform ' + ms + 'ms cubic-bezier(.2,.7,.3,1), opacity .2s ease';
-    cursor.classList.add('on');
-    cursorLabel.textContent = text;
-    placeCursor(x, y);
-    cursorPos = { x: x, y: y };
-    scheduleCursorHide();
-    return new Promise(function (resolve) {
-      setTimeout(resolve, ms);
-    });
-  }
-
-  function rippleAt(x, y) {
-    if (reducedMotion() || !overlayRoot) return;
-    var ring = doc.createElement('div');
-    ring.className = 'ripple';
-    ring.style.left = x + 'px';
-    ring.style.top = y + 'px';
-    overlayRoot.appendChild(ring);
-    setTimeout(function () {
-      if (ring.parentNode) ring.parentNode.removeChild(ring);
-    }, 450);
   }
 
   // ── Inspect mode ──────────────────────────────────────────────────────
@@ -1128,20 +1040,6 @@
     return '<' + el.tagName.toLowerCase() + '>' + (name ? ' ' + JSON.stringify(name) : '');
   }
 
-  var flashTimer = null;
-  function flash(el) {
-    try {
-      showBox(el);
-    } catch (_) {
-      return;
-    }
-    if (flashTimer !== null) clearTimeout(flashTimer);
-    flashTimer = setTimeout(function () {
-      flashTimer = null;
-      if (mode !== 'inspect') hideBox();
-    }, 900);
-  }
-
   function reveal(el) {
     if (el.scrollIntoView) {
       try {
@@ -1150,7 +1048,6 @@
         el.scrollIntoView();
       }
     }
-    flash(el);
   }
 
   function center(el) {
@@ -1165,36 +1062,14 @@
     el.dispatchEvent(new Ctor(type, init));
   }
 
-  /** Bring `el` into view and glide the cursor to it; resolves on arrival. */
-  function approach(el, text) {
+  /** Bring `el` into view and run `act(el)`; answers { text }. */
+  function onElement(el, act) {
     reveal(el);
-    var c = center(el);
-    return moveCursor(c.x, c.y, text);
-  }
-
-  // Synthetic events after the glide must still get past inspect mode.
-  function withActing(fn) {
-    acting = true;
-    try {
-      return fn();
-    } finally {
-      acting = false;
-    }
-  }
-
-  /** Run `act(el)` once the cursor reaches `el`; resolves to { text }. */
-  function onElement(el, text, act) {
-    return approach(el, text).then(function () {
-      return { text: withActing(function () {
-        return act(el);
-      }) };
-    });
+    return { text: act(el) };
   }
 
   function actClick(el) {
     if (el.disabled) throw new Error(named(el) + ' is disabled.');
-    var c = center(el);
-    rippleAt(c.x, c.y);
     ['pointerdown', 'mousedown', 'pointerup', 'mouseup'].forEach(function (t) {
       mouse(el, t);
     });
@@ -1245,7 +1120,6 @@
   }
 
   function actPress(el, key) {
-    if (el !== doc.body) flash(el);
     var init = { key: key, bubbles: true, cancelable: true, composed: true };
     if (key.length === 1) init.code = 'Key' + key.toUpperCase();
     var down = el.dispatchEvent(new w.KeyboardEvent('keydown', init));
@@ -1341,7 +1215,6 @@
 
   function execute(cmd) {
     var action = cmd.action;
-    post({ type: 'agent', action: action });
     switch (action) {
       case 'snapshot': {
         // The page is on its way elsewhere (it navigated): ask again.
@@ -1363,23 +1236,23 @@
         return { text: snapshot(root), doc: DOC_ID, at: pagePath() };
       }
       case 'click':
-        return onElement(targetOf(cmd), 'Clicking', actClick);
+        return onElement(targetOf(cmd), actClick);
       case 'fill':
         if (typeof cmd.value !== 'string') throw new Error('fill needs a value.');
-        return onElement(targetOf(cmd), 'Typing', function (el) {
+        return onElement(targetOf(cmd), function (el) {
           return actFill(el, cmd.value);
         });
       case 'press':
         if (typeof cmd.key !== 'string' || !cmd.key) throw new Error('press needs a key, such as Enter or Escape.');
         if (cmd.ref || cmd.selector) {
-          return onElement(targetOf(cmd), 'Pressing ' + truncate(cmd.key, 20), function (el) {
+          return onElement(targetOf(cmd), function (el) {
             return actPress(el, cmd.key);
           });
         }
         return { text: actPress(doc.activeElement || doc.body, cmd.key) };
       case 'scroll':
         if (cmd.ref || cmd.selector) {
-          return onElement(targetOf(cmd), 'Scrolling', function (el) {
+          return onElement(targetOf(cmd), function (el) {
             return 'Scrolled ' + named(el) + ' into view.';
           });
         }
@@ -1393,9 +1266,8 @@
         });
       case 'inspect': {
         var inspected = targetOf(cmd);
-        return approach(inspected, 'Inspecting').then(function () {
-          return actInspect(inspected);
-        }).then(function (element) {
+        reveal(inspected);
+        return actInspect(inspected).then(function (element) {
           return { element: element };
         });
       }
@@ -1533,12 +1405,5 @@
     setPins: setPins,
     getMode: function () { return mode; },
     runCommand: runCommand,
-    cursorState: function () {
-      return { visible: cursorShown, x: cursorPos ? cursorPos.x : null, y: cursorPos ? cursorPos.y : null, label: cursorLabel ? cursorLabel.textContent : '' };
-    },
-    setCursorTiming: function (timing) {
-      if (timing && typeof timing.move === 'number') cursorMoveMs = timing.move;
-      if (timing && typeof timing.idle === 'number') cursorIdleMs = timing.idle;
-    },
   };
 })();

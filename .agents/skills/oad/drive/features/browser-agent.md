@@ -7,18 +7,18 @@ Local pages only: a dev server on this computer or a workspace file.
 
 ## Sub-features
 
-- `open` with `device: "phone"` reads the page at 390×844; the Preview tab
-  shows the Mobile size.
-- `open` with `device: "phone", orientation: "landscape"` reads the page at
-  844×390; the Preview tab shows Mobile with Rotate pressed.
+- `open` with `device: "phone"` reads the page at 390×844, and with
+  `orientation: "landscape"` at 844×390. The human's tab keeps its size.
+- The page is the agent's own: a Preview tab on the same address is another
+  page, and what was typed there stays.
 - `fill` and `click` answer with the page as it is afterwards.
 - A password field's value reads `value=(hidden)` in the page the agent
   gets back.
 
 ## How to get to it (user POV)
 
-- Ask the agent to check a local page on a phone: it opens the page in the
-  Preview tab at that size.
+- Ask the agent to check a local page on a phone. Nothing opens; Open in
+  Preview on the call's row shows the page in a tab of your own.
 
 ## Driving it with Playwright
 

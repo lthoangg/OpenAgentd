@@ -19,28 +19,11 @@ export function devicePreset(id: string): DevicePreset {
   return DEVICE_PRESETS.find((p) => p.id === id) ?? DEVICE_PRESETS[0]
 }
 
-/** The preset for a size the agent asked for (`phone` is the Mobile preset). */
-export function agentDevicePreset(device: string | undefined): DevicePreset | null {
-  if (device === 'phone') return devicePreset('mobile')
-  if (device === 'tablet' || device === 'desktop') return devicePreset(device)
-  return null
-}
-
-/**
- * Whether the agent's `device` is turned (the tab's Rotate) to be the
- * `orientation` it asked for: wider than tall for `landscape`, taller for
- * `portrait`. A device already that way up, or no orientation, stays as it is.
- */
-export function agentRotated(device: string | undefined, orientation: string | undefined): boolean {
-  const preset = agentDevicePreset(device)
-  if (!preset?.width || !preset.height || (orientation !== 'portrait' && orientation !== 'landscape')) return false
-  return (orientation === 'landscape') !== (preset.width > preset.height)
-}
-
 /** The size the agent asked a page to be laid out at (`device`, `orientation`), or null for none. */
 export function agentFrameSize(device: string | undefined, orientation: string | undefined): { width: number; height: number } | null {
-  const preset = agentDevicePreset(device)
-  return preset && frameSize(preset, agentRotated(device, orientation))
+  const size = device === 'phone' ? { width: 390, height: 844 } : device === 'tablet' ? { width: 768, height: 1024 } : device === 'desktop' ? { width: 1440, height: 900 } : null
+  const turned = size && ((orientation === 'landscape' && size.height > size.width) || (orientation === 'portrait' && size.width > size.height))
+  return turned ? { width: size.height, height: size.width } : size
 }
 
 /** The frame size for ``preset``, swapped when ``rotated``. */

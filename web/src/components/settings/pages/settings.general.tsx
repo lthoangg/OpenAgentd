@@ -1,9 +1,8 @@
 /**
  * The pages under Settings → General's heading that every device has:
- * Appearance (color theme and text size) and Chat (how much detail, Simple
- * or Full, and whether the agent's previews open on their own). Each pick
- * applies at once. The desktop app adds its own page, Desktop app
- * (`settings.desktop.tsx`).
+ * Appearance (color theme and text size) and Session view (how much detail,
+ * Simple or Full, and how wide). Each pick applies at once. The desktop app
+ * adds its own page, Desktop app (`settings.desktop.tsx`).
  *
  * Each choice is the app's own segmented control on every platform, the
  * phone apps included. A page holds one card of rows: its title already
@@ -20,7 +19,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useIsPhone } from '@/hooks/use-is-phone'
 import { useTouchFirst } from '@/hooks/use-touch-first'
 import { useThemePreference } from '@/hooks/useThemePreference'
-import { CHAT_WIDTHS, PREVIEW_OPENS, TEXT_SIZES, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
+import { CHAT_WIDTHS, TEXT_SIZES, TRANSCRIPT_STYLES, useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
 
 /** A choice in words only: segments carry no icons (design/redesign.md, icons only on buttons without words). */
 function SegmentedChoice<T extends string>({ label, options, value, onChange }: {
@@ -76,8 +75,6 @@ export function ChatSettingsPage() {
   const phone = useIsPhone()
   const transcriptStyle = useDisplayPrefsStore((s) => s.transcriptStyle)
   const setTranscriptStyle = useDisplayPrefsStore((s) => s.setTranscriptStyle)
-  const previewOpen = useDisplayPrefsStore((s) => s.previewOpen)
-  const setPreviewOpen = useDisplayPrefsStore((s) => s.setPreviewOpen)
   return (
     <SettingsPage title="Session view" description="For this device only.">
       <Rows>
@@ -89,9 +86,6 @@ export function ChatSettingsPage() {
             <SegmentedChoice label="Session width" options={CHAT_WIDTHS} value={chatWidth} onChange={setChatWidth} />
           </PanelRow>
         )}
-        <PanelRow label="Open the Preview tab" description="When the agent shows a page.">
-          <SegmentedChoice label="Open the Preview tab" options={PREVIEW_OPENS} value={previewOpen} onChange={setPreviewOpen} />
-        </PanelRow>
       </Rows>
     </SettingsPage>
   )

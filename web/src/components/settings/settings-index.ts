@@ -35,7 +35,6 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   { section: 'appearance', label: 'Text size', keywords: ['font', 'compact', 'default', 'large', 'bigger', 'smaller', 'zoom', 'type', 'appearance'] },
   { section: 'chat', label: 'Session width', keywords: ['full width', 'wide', 'column', 'table', 'layout'] },
   { section: 'chat', label: 'Detail', keywords: ['simple', 'full', 'reader', 'detailed', 'transcript', 'style', 'thinking', 'tool calls', 'chat layout', 'chat'] },
-  { section: 'chat', label: 'Open the Preview tab', keywords: ['previews', 'preview', 'canvas', 'web page', 'browser', 'auto open', 'automatically', 'manually', 'on click', 'when i choose', 'chat'] },
   { section: 'voice', label: 'Microphone', keywords: ['mic', 'input device', 'headset', 'voice', 'speech'] },
   { section: 'voice', label: 'Languages', keywords: ['speech model', 'download', 'vietnamese', 'english', 'voice', 'dictation', 'language', 'storage'] },
   // General: Desktop app (the desktop app's own page)

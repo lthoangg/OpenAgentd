@@ -140,7 +140,6 @@ const PREVIEW_TAB_SIBLINGS: Record<string, string> = {
   consoleOpen: 'whether the console shows: a toggle',
   comments: 'the comments collected on this page: data',
   draft: 'the element a comment is being written for: a target',
-  agentAction: "the agent's latest command here, shown until a timer clears it: data with an expiry",
   resized: "whether the size button says the Responsive page's size after a resize: a toggle a timer turns off",
   slim: "whether a phone's bar is one line because the page was read downward: a toggle the page's scroll and a tap set",
 }

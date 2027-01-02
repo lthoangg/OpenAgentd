@@ -1,14 +1,10 @@
 import { afterEach, describe, expect, it, mock } from 'bun:test'
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 
 mock.module('lucide-react', () => new Proxy({}, { get: () => () => null }))
 
 import { ToolCall } from '@/components/ToolCall'
 import { OPEN_PREVIEW_EVENT, isPreviewTarget, previewTargetFromArgs } from '@/components/Preview/preview-events'
-import { selectFinishedPreviewCalls, usePreviewToolAutoOpen } from '@/components/AgentChatView/usePreviewToolAutoOpen'
-import { useAgentStore } from '@/stores/useAgentStore'
-import { useDisplayPrefsStore } from '@/stores/useDisplayPrefsStore'
-import type { ContentBlock } from '@/api/types'
 
 afterEach(cleanup)
 
@@ -72,82 +68,11 @@ describe('preview tool card', () => {
 describe('preview tool targets', () => {
   it('reads open calls only', () => {
     expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: './designs/a.html' }))).toEqual({ kind: 'file', path: 'designs/a.html' })
-    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: 'a.html', device: 'Phone' }))).toEqual({ kind: 'file', path: 'a.html', device: 'phone' })
-    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', url: 'http://localhost:5173', device: 'watch' }))).toEqual({ kind: 'url', url: 'http://localhost:5173' })
-    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: 'a.html', device: 'phone', orientation: 'Landscape' }))).toEqual({ kind: 'file', path: 'a.html', device: 'phone', orientation: 'landscape' })
-    // No device, no orientation: the page fills the panel.
-    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: 'a.html', orientation: 'landscape' }))).toEqual({ kind: 'file', path: 'a.html' })
+    // The size is the agent's own: the human's tab keeps the one it has.
+    expect(previewTargetFromArgs(JSON.stringify({ action: 'open', path: 'a.html', device: 'phone', orientation: 'landscape' }))).toEqual({ kind: 'file', path: 'a.html' })
     expect(previewTargetFromArgs(JSON.stringify({ action: 'logs', url: 'http://localhost:1' }))).toBeNull()
     expect(previewTargetFromArgs('{not json')).toBeNull()
     expect(isPreviewTarget({ kind: 'url', url: 'x' })).toBe(true)
     expect(isPreviewTarget({ kind: 'file' })).toBe(false)
-  })
-})
-
-function previewBlock(id: string, overrides: Partial<ContentBlock> = {}): ContentBlock {
-  return {
-    id,
-    type: 'tool',
-    content: '',
-    toolName: 'preview',
-    toolCallId: id,
-    toolArgs: JSON.stringify({ action: 'open', url: 'http://localhost:5173/' }),
-    toolDone: true,
-    toolResult: OPENED,
-    startedAt: Date.now(),
-    ...overrides,
-  }
-}
-
-function setBlocks(currentBlocks: ContentBlock[], blocks: ContentBlock[] = []) {
-  const base = useAgentStore.getState().agentStreams.lead
-  useAgentStore.setState({ agentStreams: { lead: { ...(base ?? {}), blocks, currentBlocks } as never } })
-}
-
-describe('usePreviewToolAutoOpen', () => {
-  it('opens pages the agent opens live, once each, and skips history', () => {
-    setBlocks([], [previewBlock('old')])
-    const onOpen = mock(() => {})
-    renderHook(() => usePreviewToolAutoOpen({ enabled: true, onOpen }))
-    expect(onOpen).not.toHaveBeenCalled()
-
-    act(() => setBlocks([previewBlock('running', { toolDone: false })], [previewBlock('old')]))
-    expect(onOpen).not.toHaveBeenCalled()
-    act(() => setBlocks([previewBlock('running')], [previewBlock('old')]))
-    expect(onOpen).toHaveBeenCalledTimes(1)
-    act(() => setBlocks([], [previewBlock('old'), previewBlock('running')]))
-    expect(onOpen).toHaveBeenCalledTimes(1)
-
-    act(() => setBlocks([previewBlock('failed', { toolResult: 'Only local servers can be previewed.' }), previewBlock('stale', { startedAt: undefined })]))
-    expect(onOpen).toHaveBeenCalledTimes(1)
-  })
-
-  it('does nothing while disabled', () => {
-    setBlocks([])
-    const onOpen = mock(() => {})
-    renderHook(() => usePreviewToolAutoOpen({ enabled: false, onOpen }))
-    act(() => setBlocks([previewBlock('live')]))
-    expect(onOpen).not.toHaveBeenCalled()
-  })
-
-  it('leaves a page to its Open button when previews open on click (Settings → Session)', () => {
-    useDisplayPrefsStore.setState({ previewOpen: 'click' })
-    try {
-      setBlocks([])
-      const onOpen = mock(() => {})
-      renderHook(() => usePreviewToolAutoOpen({ enabled: true, onOpen }))
-      act(() => setBlocks([previewBlock('live')]))
-      expect(onOpen).not.toHaveBeenCalled()
-    } finally {
-      useDisplayPrefsStore.setState({ previewOpen: 'panel' })
-    }
-  })
-
-  it('selects finished preview calls only, not the former browser name', () => {
-    const calls = selectFinishedPreviewCalls({
-      agentStreams: { a: { currentBlocks: [previewBlock('x'), previewBlock('y', { toolDone: false }), previewBlock('z', { toolName: 'shell' }), previewBlock('old', { toolName: 'browser' })] } },
-    })
-    expect(calls.map((b) => b.id)).toEqual(['x'])
-    expect(selectFinishedPreviewCalls({})).toEqual([])
   })
 })

@@ -61,7 +61,9 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
     return
   }
 
-  await step("the human types in their own tab on the same address", async () => {
+  await step("no Preview tab opened; the human opens the page from the call's row and types in it", async () => {
+    await expect(page.locator(`iframe[title="Preview page of ${url}"]`)).toHaveCount(0)
+    await page.getByRole("button", { name: "Open in Preview" }).click()
     await frame.locator("#email").fill("human@example.com")
   })
 
@@ -91,10 +93,11 @@ export default async function browserAgent({ page, expect, step, newSessionInDem
     expect(lastToolResult()).toContain("Viewport 1440×900")
   })
 
-  await step("the agent closes the page and the user closes the Preview tab", async () => {
+  await step("the agent closes its page; the human's stays until they close it", async () => {
     await send(`drive:preview {"action": "close"}`)
     await finished(6)
-    expect(lastToolResult()).toContain(`Closed ${url}`)
+    expect(lastToolResult()).toBe(`Closed ${url}.`)
+    await expect(frame.locator("#email")).toHaveValue("human@example.com")
     await page.getByRole("button", { name: `Close Preview ${host}` }).click()
     await expect(page.locator(`iframe[title="Preview page of ${url}"]`)).toHaveCount(0)
     server.close()

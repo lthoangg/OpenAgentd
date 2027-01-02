@@ -1,24 +1,23 @@
-# Agent preview without the Preview tab
+# The agent's own preview page
 
 The agent's `preview` tool (`browser` from v3.62.0 to v3.67.0) opens a page and then drives it (snapshot, click,
-fill). The page runs in an app window: the Preview tab, or a hidden copy the
-app keeps loaded while no tab shows it.
+fill). The app loads that page out of sight; the human's Preview tab shows
+pages of its own.
 
 ## Sub-features
 
-- The page opens in the Preview tab when the agent opens it (desktop).
-- After the tab closes, the agent still clicks and reads the page.
-- The same while another session is on screen, or after the app reloads: the
-  server lists the agent's pages (`agent_page` in `GET /api/preview`), so any
-  window loads them, not only the one showing the session that opened them.
+- No Preview tab opens when the agent opens a page. Open in Preview on the
+  call's row opens one, apart from the agent's.
+- The agent goes on while another session is on screen, or after the app
+  reloads: the server lists the agent's pages (`agent_page` in
+  `GET /api/preview`), so any window loads them.
 - On a phone no hidden copy is kept; the agent gets a message saying the page
   did not connect, not one telling it to open the page again.
 
 ## How to get to it (user POV)
 
-- Ask the agent to open a local page or a workspace HTML file. The Preview
-  tab opens in the canvas. Close it with the tab's close button and
-  keep working; the agent still uses the page.
+- Ask the agent to open a local page or a workspace HTML file. Keep working;
+  its steps show in the chat.
 
 ## Driving it with Playwright
 
@@ -34,11 +33,8 @@ app keeps loaded while no tab shows it.
 
 ## Gotchas
 
-- On a phone the tool row does not open the Preview sheet by itself, and the
-  app keeps no hidden copy, so the phone run checks the agent's message
-  instead of a click.
-- The hidden copy starts 1.5 s after the server lists the page; the script's
-  first page action waits up to 8 s for it.
+- On a phone the app keeps no hidden copy, so the phone run checks the
+  agent's message instead of a click.
 - A page whose window closed moments ago still counts as connected for
   `STALE_AFTER` (10 s). A command nobody polls for in that time is reported as
   "did not connect", like a page that never loaded, so the phone run's step 4

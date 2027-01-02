@@ -1,5 +1,5 @@
-// The agent keeps using a preview page after the user closed the Preview tab
-// and moved to another session: the page stays loaded out of sight.
+// The agent uses a page out of sight: no Preview tab opens for it, and it keeps
+// working after the user opened and closed the page and went to another session.
 // Feature notes: ../../features/preview.md
 import { writeFileSync } from "node:fs"
 
@@ -13,16 +13,17 @@ export default async function preview({ page, expect, step, newSessionInDemo, se
     await newSessionInDemo()
   })
 
-  await step("the agent opens a page and the Preview tab shows it", async () => {
+  await step("the agent opens a page and no Preview tab comes up", async () => {
     await send(`drive:preview {"action": "open", "path": "${file}"}`)
     await expect(page.locator("p").filter({ hasText: /^Stub \(chat\): the tool finished\.$/ })).toBeVisible()
     first = sessionId()
-    if (phone) return // a phone opens it only from the tool row (see the feature's Gotchas)
-    await expect(frame.getByRole("button", { name: `Ping ${run}` })).toBeVisible()
+    await expect(page.locator(`iframe[title="Preview page of ${file}"]`)).toHaveCount(0)
   })
 
   if (!phone) {
-    await step("the user closes the Preview tab", async () => {
+    await step("the user opens the page from the call's row, then closes it", async () => {
+      await page.getByRole("button", { name: "Open in Preview" }).click()
+      await expect(frame.getByRole("button", { name: `Ping ${run}` })).toBeVisible()
       await page.getByRole("button", { name: `Close Preview ${file}` }).click()
       await expect(page.locator(`iframe[title="Preview page of ${file}"]`)).toHaveCount(0)
     })

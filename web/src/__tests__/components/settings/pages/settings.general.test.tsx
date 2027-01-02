@@ -20,7 +20,7 @@ afterEach(() => {
   cleanup()
   localStorage.removeItem(THEME_STORAGE_KEY)
   useDisplayPrefsStore.setState({ transcriptStyle: 'detailed', textSize: 'default' })
-  useDisplayPrefsStore.setState({ previewOpen: 'panel', chatWidth: 'standard' })
+  useDisplayPrefsStore.setState({ chatWidth: 'standard' })
   phone = false
   delete document.documentElement.dataset.textSize
 })
@@ -35,11 +35,10 @@ describe('General: Appearance and Session view', () => {
     expect(screen.queryByRole('radiogroup', { name: 'Detail' })).toBeNull()
   })
 
-  it('gives Session view its own page: detail and the Preview tab', () => {
+  it('gives Session view its own page', () => {
     render(<ChatSettingsPage />)
     expect(screen.getByRole('heading', { level: 1, name: 'Session view' })).toBeInTheDocument()
     expect(screen.getByRole('radiogroup', { name: 'Detail' })).toBeInTheDocument()
-    expect(screen.getByRole('radiogroup', { name: 'Open the Preview tab' })).toBeInTheDocument()
     expect(screen.queryByRole('radiogroup', { name: 'Theme' })).toBeNull()
   })
 
@@ -95,20 +94,6 @@ describe('General: Appearance and Session view', () => {
     render(<ChatSettingsPage />)
     expect(screen.getByRole('radiogroup', { name: 'Detail' })).toBeTruthy()
     expect(screen.queryByRole('radiogroup', { name: 'New session composer' })).toBeNull()
-  })
-
-  it('lets the agent’s previews wait for a click instead of opening the Review panel', async () => {
-    const user = userEvent.setup()
-    render(<ChatSettingsPage />)
-
-    const previews = screen.getByRole('radiogroup', { name: 'Open the Preview tab' })
-    expect(screen.getByText('When the agent shows a page.')).toBeTruthy()
-    expect(screen.getByRole('radio', { name: 'Automatically' })).toHaveAttribute('aria-checked', 'true')
-
-    await user.click(screen.getByRole('radio', { name: 'When I choose' }))
-
-    expect(previews.contains(screen.getByRole('radio', { name: 'When I choose' }))).toBe(true)
-    expect(useDisplayPrefsStore.getState().previewOpen).toBe('click')
   })
 
   it('sets the chat width, except on a phone, where the chat already fills the screen', async () => {

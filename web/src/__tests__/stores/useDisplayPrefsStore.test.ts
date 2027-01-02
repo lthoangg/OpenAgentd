@@ -39,7 +39,7 @@ describe('useDisplayPrefsStore — Detail on a new install and on one that exist
   it('never overrides a stored pick, whichever it is', async () => {
     for (const style of ['detailed', 'reader'] as const) {
       // What every earlier version wrote: no seeded flag.
-      expect((await launch({ transcriptStyle: style, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })).detailSeeded).toBe(true)
+      expect((await launch({ transcriptStyle: style, textSize: 'default', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })).detailSeeded).toBe(true)
       useDisplayPrefsStore.getState().seedDetail(style === 'reader')
       expect(useDisplayPrefsStore.getState().transcriptStyle).toBe(style)
     }
@@ -69,7 +69,7 @@ describe('useDisplayPrefsStore — transcript style', () => {
     useDisplayPrefsStore.getState().setTranscriptStyle('reader')
 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'reader', detailSeeded: true, textSize: 'default', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })
   })
 
   it('reads a stored style it does not know as Full, what that install showed', async () => {
@@ -91,19 +91,7 @@ describe('useDisplayPrefsStore — removed new session composer setting', () => 
     expect(useDisplayPrefsStore.getState().transcriptStyle).toBe('reader')
 
     useDisplayPrefsStore.getState().setTranscriptStyle('detailed')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', previewOpen: 'panel', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })
-  })
-})
-
-describe('useDisplayPrefsStore — where previews open', () => {
-  it('opens in the canvas by default, remembers Manually, and reads an unknown value as the default', async () => {
-    expect(useDisplayPrefsStore.getState().previewOpen).toBe('panel')
-    useDisplayPrefsStore.getState().setPreviewOpen('click')
-    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state.previewOpen).toBe('click')
-
-    localStorage.setItem(DISPLAY_PREFS_STORAGE_KEY, JSON.stringify({ state: { previewOpen: 'tab' }, version: 0 }))
-    await useDisplayPrefsStore.persist.rehydrate()
-    expect(useDisplayPrefsStore.getState().previewOpen).toBe('panel')
+    expect(JSON.parse(localStorage.getItem(DISPLAY_PREFS_STORAGE_KEY) ?? '{}').state).toEqual({ transcriptStyle: 'detailed', detailSeeded: true, textSize: 'default', diffLayout: 'unified', chatWidth: 'standard', keyHintViews: 0 })
   })
 })
 

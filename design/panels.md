@@ -316,8 +316,8 @@ open.
   first). A page shows once, in its first group; a file row is its name
   with its folder muted after it. Typing filters every group by the whole
   address; ↑ ↓ and ↵ choose. On a phone the list opens upward in 44pt
-  rows. The size's name and the agent's chip give way by the panel's width
-  (`@lg`), not the window's.
+  rows. The size's name gives way by the panel's width (`@lg`), not the
+  window's.
 
 ### Commenting and the console
 

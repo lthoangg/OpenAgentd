@@ -16,7 +16,7 @@ pub use sandbox::{
     blocked_redirect, dispatch_ui, is_plain_provider_id, plain_component, set_credentials_gate, set_settings_source, set_ui_sink, settings_of, Access, CredentialsGate, Denied,
     ImportJail, Limits, LoadOptions, Policy, Sandbox, SettingsSource, UiAction, UiSink, SANDBOX_KEY,
 };
-pub use types::{CallResult, CommandCtx, Mode, PluginError, RuntimeKind, Target, ToolCtx, ToolSpec, BLOCKING_CALL_TIMEOUT, BUSY_LIMIT, LOAD_TIMEOUT};
+pub use types::{describe_strings, tools_of, CallResult, CommandCtx, Mode, PluginError, RuntimeKind, Target, ToolCtx, ToolSpec, BLOCKING_CALL_TIMEOUT, BUSY_LIMIT, LOAD_TIMEOUT};
 
 use async_trait::async_trait;
 use serde_json::Value;

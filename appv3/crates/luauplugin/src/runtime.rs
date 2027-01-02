@@ -6,7 +6,8 @@
 
 use crate::host;
 use appv3_plugin_host::{
-    CallResult, CommandCtx, HostState, LoadOptions, LoadedPlugin, Mode, PluginError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BUSY_LIMIT, LOAD_TIMEOUT,
+    describe_strings, tools_of, CallResult, CommandCtx, HostState, LoadOptions, LoadedPlugin, Mode, PluginError, Policy, RuntimeKind, Target, ToolCtx, ToolSpec, BUSY_LIMIT,
+    LOAD_TIMEOUT,
 };
 use async_trait::async_trait;
 use mlua::{Function, Lua, Table, Value as LuaValue, VmState};
@@ -90,9 +91,9 @@ impl LuauPlugin {
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Err(format!("plugin took longer than {} s to load", LOAD_TIMEOUT.as_secs())),
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return Err("plugin runtime thread exited during load".to_string()),
         };
-        let tools = parse_tools(&describe);
-        let commands = describe.pointer("/default/commands").and_then(Value::as_array).map(|a| a.iter().filter_map(|c| c.as_str().map(String::from)).collect()).unwrap_or_default();
-        let warnings = describe.pointer("/default/warnings").and_then(Value::as_array).map(|a| a.iter().filter_map(|w| w.as_str().map(String::from)).collect()).unwrap_or_default();
+        let tools = tools_of(&describe);
+        let commands = describe_strings(&describe, "/default/commands");
+        let warnings = describe_strings(&describe, "/default/warnings");
         Ok(Arc::new(LuauPlugin { path, file_name, stem, describe, tools, commands, warnings, tx, blocking_call: limits.blocking_call }))
     }
 
@@ -210,20 +211,6 @@ impl LoadedPlugin for LuauPlugin {
             let _ = tokio::time::timeout(DISPOSE_TIMEOUT, rx).await;
         }
     }
-}
-
-fn parse_tools(describe: &Value) -> Vec<ToolSpec> {
-    let Some(list) = describe.pointer("/default/tools").and_then(Value::as_array) else { return vec![] };
-    list.iter()
-        .filter_map(|t| {
-            Some(ToolSpec {
-                name: t.get("name")?.as_str()?.to_string(),
-                description: t.get("description").and_then(Value::as_str).unwrap_or("").to_string(),
-                input_schema: t.get("input").cloned().unwrap_or(Value::Null),
-                read_only: t.get("readOnly").and_then(Value::as_bool).unwrap_or(false),
-            })
-        })
-        .collect()
 }
 
 fn lua_error(lua: &Lua, e: mlua::Error) -> PluginError {

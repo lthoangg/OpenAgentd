@@ -119,6 +119,27 @@ pub struct ToolSpec {
     pub read_only: bool,
 }
 
+/// Tools at `default.tools`, in order. A missing list, or one that is not an array, is empty.
+/// An entry with no string `name` is skipped. Both language runtimes read the same shape.
+pub fn tools_of(describe: &Value) -> Vec<ToolSpec> {
+    let Some(list) = describe.pointer("/default/tools").and_then(Value::as_array) else { return vec![] };
+    list.iter()
+        .filter_map(|t| {
+            Some(ToolSpec {
+                name: t.get("name")?.as_str()?.to_string(),
+                description: t.get("description").and_then(Value::as_str).unwrap_or("").to_string(),
+                input_schema: t.get("input").cloned().unwrap_or(Value::Null),
+                read_only: t.get("readOnly").and_then(Value::as_bool).unwrap_or(false),
+            })
+        })
+        .collect()
+}
+
+/// Strings at `pointer` (an array under `default`), in order. Anything else is empty.
+pub fn describe_strings(describe: &Value, pointer: &str) -> Vec<String> {
+    describe.pointer(pointer).and_then(Value::as_array).map(|items| items.iter().filter_map(|item| item.as_str().map(String::from)).collect()).unwrap_or_default()
+}
+
 /// The `ctx` argument of a tool's `run(args, ctx)`.
 #[derive(Debug, Clone, Default, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -138,4 +159,38 @@ pub struct CommandCtx {
     /// The workspace the app had open.
     pub workspace: Option<String>,
     pub session_id: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn tools_and_strings_follow_the_describe_shape() {
+        let describe = json!({
+            "default": {
+                "tools": [
+                    {"name": "search", "description": "Look", "input": {"type": "object"}, "readOnly": true},
+                    {"description": "no name"},
+                    {"name": "write"}
+                ],
+                "commands": ["open", 1, "close"],
+                "warnings": "not a list"
+            }
+        });
+        let tools = tools_of(&describe);
+        assert_eq!(tools.len(), 2);
+        assert_eq!(tools[0].name, "search");
+        assert_eq!(tools[0].description, "Look");
+        assert_eq!(tools[0].input_schema, json!({"type": "object"}));
+        assert!(tools[0].read_only);
+        assert_eq!(tools[1].name, "write");
+        assert_eq!(tools[1].description, "");
+        assert_eq!(tools[1].input_schema, Value::Null);
+        assert!(!tools[1].read_only);
+        assert_eq!(describe_strings(&describe, "/default/commands"), vec!["open".to_string(), "close".to_string()]);
+        assert!(describe_strings(&describe, "/default/warnings").is_empty());
+        assert!(tools_of(&json!({})).is_empty());
+    }
 }

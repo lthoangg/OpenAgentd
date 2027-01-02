@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { SRC, sourceFiles } from './helpers/source-scan'
+import { SRC, sourceFiles, sourceSnapshot } from './helpers/source-scan'
 
 interface Rule {
   name: string
@@ -512,9 +512,9 @@ const COMMENT_LINE = /^(?:\*|\/\/|\/\*|\{\/\*)/
 
 function countMatches(pattern: RegExp): Record<string, number> {
   const counts: Record<string, number> = {}
-  for (const file of sourceFiles(SRC)) {
+  for (const { file, lines } of sourceSnapshot()) {
     let count = 0
-    for (const line of readFileSync(file, 'utf8').split('\n')) {
+    for (const line of lines) {
       if (COMMENT_LINE.test(line.trim())) continue
       count += line.match(pattern)?.length ?? 0
     }

@@ -12,7 +12,7 @@ scroll. On a phone a swipe is not cut short.
 
 - The journey seeds chats of 12, 40 and 160 turns with the `mixed` shape of
   `appv3/crates/db/tests/seed_transcript.rs`.
-- `scripts/scroll-watch.mjs` scrolls a step a frame, and reports what moved by
+- `.agents/skills/oad/drive/scripts/scroll-watch.mjs` scrolls a step a frame, and reports what moved by
   anything else, and each write the app made to the scroll position. A write
   stops a fling on iOS, so a phone allows none; a desktop allows one that
   nothing on screen shows.
